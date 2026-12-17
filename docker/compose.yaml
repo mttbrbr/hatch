@@ -1,0 +1,13 @@
+# Local SSH server for testing Hatch. Test credentials only: never reuse them.
+services:
+  sshd:
+    image: lscr.io/linuxserver/openssh-server:latest
+    container_name: hatch-sshd
+    environment:
+      - USER_NAME=hatch
+      - USER_PASSWORD=hatch
+      - PASSWORD_ACCESS=true
+      - SUDO_ACCESS=false
+    ports:
+      - "127.0.0.1:2222:2222"
+    restart: "no"
