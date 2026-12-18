@@ -10,13 +10,14 @@ data class ServerDraft(
     val authMethod: AuthMethod = AuthMethod.PASSWORD,
     val keyId: String? = null,
 ) {
-    enum class Field { HOST, PORT, USERNAME }
+    enum class Field { HOST, PORT, USERNAME, KEY }
 
     fun errors(): Map<Field, String> = buildMap {
         if (!HostValidator.isValidHost(host.trim())) put(Field.HOST, "Host non valido")
         val p = port.trim().toIntOrNull()
         if (p == null || p !in 1..65535) put(Field.PORT, "Porta tra 1 e 65535")
         if (!HostValidator.isValidUsername(username.trim())) put(Field.USERNAME, "Utente non valido")
+        if (authMethod == AuthMethod.KEY && keyId == null) put(Field.KEY, "Scegli una chiave")
     }
 
     fun toServer(): Server? {
@@ -28,7 +29,7 @@ data class ServerDraft(
             port = port.trim().toInt(),
             username = username.trim(),
             authMethod = authMethod,
-            keyId = keyId,
+            keyId = if (authMethod == AuthMethod.KEY) keyId else null,
         )
     }
 

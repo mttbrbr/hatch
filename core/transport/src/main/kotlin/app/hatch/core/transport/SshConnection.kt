@@ -9,6 +9,7 @@ import net.schmizz.sshj.userauth.method.AuthKeyboardInteractive
 import net.schmizz.sshj.userauth.method.AuthMethod
 import net.schmizz.sshj.userauth.method.AuthNone
 import net.schmizz.sshj.userauth.method.AuthPassword
+import net.schmizz.sshj.userauth.method.AuthPublickey
 import net.schmizz.sshj.userauth.method.PasswordResponseProvider
 import net.schmizz.sshj.userauth.password.PasswordFinder
 import net.schmizz.sshj.userauth.password.Resource
@@ -29,6 +30,7 @@ class SshConnection internal constructor(private val client: SSHClient) : Closea
                 // Some servers only allow keyboard-interactive for passwords.
                 listOf(AuthPassword(finder), AuthKeyboardInteractive(PasswordResponseProvider(finder)))
             }
+            is Credentials.PublicKey -> listOf(AuthPublickey(client.loadKeys(credentials.keyPair)))
             Credentials.None -> listOf(AuthNone())
         }
         try {
@@ -52,6 +54,15 @@ class SshConnection internal constructor(private val client: SSHClient) : Closea
             runCatching { session.setEnvVar("LANG", "en_US.UTF-8") }
             session.allocatePTY(term, cols, rows, 0, 0, emptyMap())
             SshShell(session, session.startShell())
+        } catch (e: Exception) {
+            throw SshConnector.mapError(e)
+        }
+    }
+
+    /** Opens an SFTP channel on this connection (no second login). */
+    suspend fun openFiles(): RemoteFiles = runInterruptible(Dispatchers.IO) {
+        try {
+            RemoteFiles(client.newSFTPClient())
         } catch (e: Exception) {
             throw SshConnector.mapError(e)
         }

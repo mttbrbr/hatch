@@ -20,6 +20,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Key
+import androidx.compose.material.icons.outlined.Password
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -55,13 +56,19 @@ fun ServerListScreen(
     onAdd: () -> Unit,
     onEdit: (Long) -> Unit,
     onConnect: (Server) -> Unit,
+    onKeys: () -> Unit,
 ) {
     val servers by viewModel.servers.collectAsStateWithLifecycle()
     var pendingDelete by remember { mutableStateOf<Server?>(null) }
     var pendingForget by remember { mutableStateOf<Server?>(null) }
 
     Scaffold(
-        topBar = { TopAppBar(title = { Text("Hatch") }) },
+        topBar = {
+            TopAppBar(
+                title = { Text("Hatch") },
+                actions = { IconButton(onClick = onKeys) { Icon(Icons.Outlined.Key, "Chiavi SSH") } },
+            )
+        },
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = onAdd,
@@ -89,6 +96,7 @@ fun ServerListScreen(
                         onEdit = { onEdit(server.id) },
                         onDelete = { pendingDelete = server },
                         onForgetHostKey = { pendingForget = server },
+                        onForgetPassword = { viewModel.forgetPassword(server) },
                     )
                 }
             }
@@ -134,6 +142,7 @@ private fun ServerRow(
     onEdit: () -> Unit,
     onDelete: () -> Unit,
     onForgetHostKey: () -> Unit,
+    onForgetPassword: () -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
     ListItem(
@@ -160,6 +169,11 @@ private fun ServerRow(
                         text = { Text("Dimentica host key") },
                         leadingIcon = { Icon(Icons.Outlined.Key, null) },
                         onClick = { menu = false; onForgetHostKey() },
+                    )
+                    if (server.authMethod == AuthMethod.PASSWORD) DropdownMenuItem(
+                        text = { Text("Dimentica password salvata") },
+                        leadingIcon = { Icon(Icons.Outlined.Password, null) },
+                        onClick = { menu = false; onForgetPassword() },
                     )
                     DropdownMenuItem(
                         text = { Text("Elimina") },

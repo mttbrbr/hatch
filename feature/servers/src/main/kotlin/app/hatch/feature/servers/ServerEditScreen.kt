@@ -27,6 +27,14 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -38,8 +46,9 @@ import app.hatch.core.model.ServerDraft.Field
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ServerEditScreen(viewModel: ServerEditViewModel, onDone: () -> Unit) {
+fun ServerEditScreen(viewModel: ServerEditViewModel, onDone: () -> Unit, onManageKeys: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val keys by viewModel.keys.collectAsStateWithLifecycle()
     LaunchedEffect(state.saved) { if (state.saved) onDone() }
 
     val d = state.draft
@@ -119,10 +128,37 @@ fun ServerEditScreen(viewModel: ServerEditViewModel, onDone: () -> Unit) {
                     ) { Text(m.label()) }
                 }
             }
+            if (d.authMethod == AuthMethod.KEY) {
+                var open by remember { mutableStateOf(false) }
+                val chosen = keys.firstOrNull { it.id == d.keyId }
+                Box {
+                    OutlinedTextField(
+                        value = chosen?.let { "${it.name} (${it.type})" } ?: "",
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Chiave") },
+                        isError = Field.KEY in errors,
+                        supportingText = errors[Field.KEY]?.let { { Text(it) } },
+                        trailingIcon = { IconButton(onClick = { open = true }) { Icon(Icons.Filled.ArrowDropDown, "Scegli") } },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    // Transparent overlay so tapping anywhere on the field opens the menu.
+                    Box(Modifier.matchParentSize().clickable { open = true })
+                    DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                        keys.forEach { k ->
+                            DropdownMenuItem(
+                                text = { Text("${k.name}  ·  ${k.fingerprint.take(20)}…") },
+                                onClick = { viewModel.edit { it.copy(keyId = k.id) }; open = false },
+                            )
+                        }
+                    }
+                }
+                TextButton(onClick = onManageKeys) { Text(if (keys.isEmpty()) "Crea o importa una chiave" else "Gestisci chiavi") }
+            }
             Text(
                 when (d.authMethod) {
-                    AuthMethod.PASSWORD -> "La password verrà chiesta alla connessione."
-                    AuthMethod.KEY -> "Le chiavi ed25519 arrivano nella tappa 4: per ora verrà chiesta la password."
+                    AuthMethod.PASSWORD -> "La password verrà chiesta alla connessione; potrai salvarla protetta dall'impronta."
+                    AuthMethod.KEY -> "La chiave si sblocca con l'impronta a ogni connessione."
                     AuthMethod.NONE -> "Per i server con Tailscale SSH: l'identità del tailnet basta, niente password."
                 },
                 style = MaterialTheme.typography.bodySmall,

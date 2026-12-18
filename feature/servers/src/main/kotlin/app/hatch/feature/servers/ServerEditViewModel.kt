@@ -2,7 +2,11 @@ package app.hatch.feature.servers
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.hatch.core.data.SecretRepository
 import app.hatch.core.data.ServerRepository
+import app.hatch.core.model.StoredKey
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.stateIn
 import app.hatch.core.model.ServerDraft
 import app.hatch.core.model.SshTargetParser
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -13,8 +17,13 @@ import kotlinx.coroutines.launch
 
 class ServerEditViewModel(
     private val repo: ServerRepository,
+    secrets: SecretRepository,
     private val serverId: Long?,
 ) : ViewModel() {
+
+    val keys: StateFlow<List<StoredKey>> = secrets.keys
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
 
     data class State(
         val draft: ServerDraft = ServerDraft(),

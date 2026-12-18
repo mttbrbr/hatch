@@ -11,3 +11,4 @@ Changes made for Hatch:
   ignored callback (TerminalOutput.onRemoteClipboardWrite).
 - TerminalView sets IME_FLAG_NO_PERSONALIZED_LEARNING so keyboards do not learn
   terminal input.
+- Logger never falls back to logcat.

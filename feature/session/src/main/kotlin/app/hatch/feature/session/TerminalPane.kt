@@ -19,7 +19,7 @@ import com.termux.view.TerminalViewClient
 
 /** Hosts Termux's TerminalView and keeps it attached to the controller's current emulator. */
 @Composable
-fun TerminalPane(controller: SessionController, modifier: Modifier = Modifier) {
+fun TerminalPane(controller: SessionController, keys: TerminalKeys, modifier: Modifier = Modifier) {
     val terminal by controller.terminal.collectAsStateWithLifecycle()
     val holder = remember { arrayOfNulls<TerminalView>(1) }
 
@@ -32,7 +32,8 @@ fun TerminalPane(controller: SessionController, modifier: Modifier = Modifier) {
         factory = { ctx ->
             TerminalView(ctx, null).apply {
                 holder[0] = this
-                val client = ViewClient(this)
+                val client = ViewClient(this, keys)
+                keys.view = this
                 setTerminalViewClient(client)
                 setTypeface(Typeface.MONOSPACE)
                 setTextSize(client.textSizePx)
@@ -50,7 +51,7 @@ fun TerminalPane(controller: SessionController, modifier: Modifier = Modifier) {
     )
 }
 
-private class ViewClient(private val view: TerminalView) : TerminalViewClient {
+private class ViewClient(private val view: TerminalView, private val keys: TerminalKeys) : TerminalViewClient {
     private val density = view.resources.displayMetrics
     private var textSizeSp = DEFAULT_SP
     val textSizePx: Int get() = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, textSizeSp, density).toInt()
@@ -79,8 +80,9 @@ private class ViewClient(private val view: TerminalView) : TerminalViewClient {
     override fun onKeyDown(keyCode: Int, e: KeyEvent, session: TerminalSession) = false
     override fun onKeyUp(keyCode: Int, e: KeyEvent) = false
     override fun onLongPress(event: MotionEvent) = false
-    override fun readControlKey() = false
-    override fun readAltKey() = false
+    // Soft-keyboard input picks up the sticky CTRL/ALT from the key bar.
+    override fun readControlKey() = keys.ctrl.consume()
+    override fun readAltKey() = keys.alt.consume()
     override fun readShiftKey() = false
     override fun readFnKey() = false
     override fun onCodePoint(codePoint: Int, ctrlDown: Boolean, session: TerminalSession) = false

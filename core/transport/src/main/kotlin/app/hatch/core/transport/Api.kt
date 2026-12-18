@@ -10,6 +10,9 @@ sealed interface Credentials {
     /** Wiped by the transport after use. */
     class Password(val chars: CharArray) : Credentials
 
+    /** Private key, already unlocked. The caller drops the reference right after auth. */
+    class PublicKey(val keyPair: java.security.KeyPair) : Credentials
+
     /** "none" method (e.g. Tailscale SSH). */
     data object None : Credentials
 }

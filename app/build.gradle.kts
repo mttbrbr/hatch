@@ -15,10 +15,22 @@ android {
         versionName = "0.1.0"
     }
 
+    // Release key lives outside the repo; properties come from ~/.gradle/gradle.properties.
+    val storeFilePath = providers.gradleProperty("HATCH_RELEASE_STORE_FILE").orNull
+    signingConfigs {
+        if (storeFilePath != null) create("release") {
+            storeFile = file(storeFilePath)
+            storePassword = providers.gradleProperty("HATCH_RELEASE_STORE_PASSWORD").get()
+            keyAlias = providers.gradleProperty("HATCH_RELEASE_KEY_ALIAS").get()
+            keyPassword = providers.gradleProperty("HATCH_RELEASE_STORE_PASSWORD").get()
+        }
+    }
+
     buildTypes {
         release {
-            isMinifyEnabled = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // Not debuggable; no shrinking so sshj/BouncyCastle reflection keeps working.
+            isMinifyEnabled = false
+            signingConfig = signingConfigs.findByName("release")
         }
     }
     buildFeatures { compose = true }
@@ -33,6 +45,9 @@ dependencies {
     implementation(project(":core:transport"))
     implementation(project(":feature:servers"))
     implementation(project(":feature:session"))
+    implementation(project(":feature:keys"))
+    implementation(project(":feature:sftp"))
+    implementation(project(":core:security"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

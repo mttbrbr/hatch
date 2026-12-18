@@ -18,6 +18,8 @@ android {
 dependencies {
     implementation(project(":core:data"))
     implementation(project(":core:transport"))
+    implementation(project(":core:keys"))
+    implementation(project(":core:security"))
     api(project(":terminal:view"))
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)

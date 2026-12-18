@@ -16,11 +16,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.GppBad
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -43,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -51,13 +55,24 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.hatch.core.data.SnippetRepository
 import app.hatch.core.model.KnownHostKey
 import app.hatch.core.model.PresentedHostKey
+import app.hatch.core.security.BiometricGate
+import app.hatch.core.security.rememberAuthorizer
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SessionScreen(controller: SessionController, onExit: () -> Unit) {
+fun SessionScreen(
+    controller: SessionController,
+    snippets: SnippetRepository,
+    onOpenFiles: () -> Unit,
+    onExit: () -> Unit,
+) {
     val state by controller.state.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val keys = remember { TerminalKeys() }
+    var showSnippets by remember { mutableStateOf(false) }
     val exit = { controller.close(); onExit() }
     BackHandler(onBack = exit)
 
@@ -74,13 +89,19 @@ fun SessionScreen(controller: SessionController, onExit: () -> Unit) {
                         )
                     }
                 },
-                actions = { IconButton(onClick = exit) { Icon(Icons.Filled.Close, "Disconnetti") } },
+                actions = {
+                    if (state == SessionState.Connected) {
+                        IconButton(onClick = { showSnippets = true }) { Icon(Icons.Filled.Bolt, "Snippet") }
+                        IconButton(onClick = onOpenFiles) { Icon(Icons.Filled.Folder, "File (SFTP)") }
+                    }
+                    IconButton(onClick = exit) { Icon(Icons.Filled.Close, "Disconnetti") }
+                },
             )
         },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).imePadding()) {
             Box(Modifier.weight(1f).fillMaxWidth().background(Color.Black)) {
-                TerminalPane(controller, Modifier.fillMaxSize())
+                TerminalPane(controller, keys, Modifier.fillMaxSize())
                 when (val s = state) {
                     SessionState.Connecting, SessionState.Authenticating ->
                         CircularProgressIndicator(Modifier.align(Alignment.Center))
@@ -95,14 +116,31 @@ fun SessionScreen(controller: SessionController, onExit: () -> Unit) {
                     else -> Unit
                 }
             }
-            if (state == SessionState.Connected) InputBar(controller)
+            if (state == SessionState.Connected) ExtraKeysBar(keys, Modifier.navigationBarsPadding())
+        }
+    }
+
+    if (showSnippets) SnippetsSheet(
+        serverId = controller.server.id,
+        repo = snippets,
+        onSend = { controller.send(it.toInput()) },
+        onDismiss = { showSnippets = false },
+    )
+
+    val authorizer = rememberAuthorizer()
+    val biometricReady = remember { BiometricGate.availability(context) == BiometricGate.Availability.READY }
+    LaunchedEffect(state) {
+        (state as? SessionState.NeedBiometric)?.let { s ->
+            controller.onBiometric(authorizer.authorize(s.title, s.subtitle, s.cipher))
         }
     }
 
     when (val s = state) {
         is SessionState.HostKeyUnknown -> HostKeyUnknownDialog(s.presented, controller::acceptHostKey, exit)
         is SessionState.HostKeyChanged -> HostKeyChangedDialog(s.presented, s.known, exit)
-        is SessionState.NeedPassword -> PasswordDialog(controller.server.address, s.retry, controller::submitPassword, exit)
+        is SessionState.NeedPassword -> PasswordDialog(
+            controller.server.address, s.retry, s.note, biometricReady, controller::submitPassword, exit,
+        )
         else -> Unit
     }
 }
@@ -112,6 +150,7 @@ private fun statusLabel(s: SessionState) = when (s) {
     is SessionState.HostKeyUnknown -> "Verifica host key"
     is SessionState.HostKeyChanged -> "Host key cambiata: bloccato"
     is SessionState.NeedPassword -> "Password richiesta"
+    is SessionState.NeedBiometric -> "Sblocco con impronta"
     SessionState.Authenticating -> "Autenticazione…"
     SessionState.Connected -> "Connesso"
     is SessionState.Failed -> "Errore"
@@ -130,25 +169,6 @@ private fun Message(text: String, modifier: Modifier, buttons: @Composable () ->
         Text(text, style = MaterialTheme.typography.bodyLarge)
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { buttons() }
-    }
-}
-
-/** Temporary key row until the full extra-keys bar (stage 5). */
-@Composable
-private fun InputBar(controller: SessionController) {
-    val keys = listOf(
-        "Esc" to "\u001b", "Tab" to "\t", "^C" to "\u0003", "^D" to "\u0004",
-        "←" to "\u001b[D", "↑" to "\u001b[A", "↓" to "\u001b[B", "→" to "\u001b[C",
-    )
-    Row(
-        Modifier.fillMaxWidth().background(Color(0xFF1A1C1E)).navigationBarsPadding(),
-        horizontalArrangement = Arrangement.SpaceEvenly,
-    ) {
-        keys.forEach { (label, seq) ->
-            TextButton(onClick = { controller.send(seq.toByteArray()) }, modifier = Modifier.weight(1f)) {
-                Text(label, color = Color(0xFFE6E6E6), fontFamily = FontFamily.Monospace, maxLines = 1)
-            }
-        }
     }
 }
 
@@ -209,13 +229,21 @@ private fun HostKeyChangedDialog(key: PresentedHostKey, known: List<KnownHostKey
 }
 
 @Composable
-private fun PasswordDialog(address: String, retry: Boolean, onSubmit: (CharArray) -> Unit, onCancel: () -> Unit) {
+private fun PasswordDialog(
+    address: String,
+    retry: Boolean,
+    note: String?,
+    canRemember: Boolean,
+    onSubmit: (CharArray, Boolean) -> Unit,
+    onCancel: () -> Unit,
+) {
     var pw by remember { mutableStateOf("") }
+    var rememberIt by remember { mutableStateOf(false) }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
     val submit = {
         if (pw.isNotEmpty()) {
-            onSubmit(pw.toCharArray())
+            onSubmit(pw.toCharArray(), rememberIt)
             pw = ""
         }
     }
@@ -237,6 +265,11 @@ private fun PasswordDialog(address: String, retry: Boolean, onSubmit: (CharArray
                     keyboardActions = KeyboardActions(onGo = { submit() }),
                     modifier = Modifier.focusRequester(focus),
                 )
+                note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+                if (canRemember) Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = rememberIt, onCheckedChange = { rememberIt = it })
+                    Text("Ricorda, protetta dall'impronta", style = MaterialTheme.typography.bodyMedium)
+                }
             }
         },
         confirmButton = { TextButton(onClick = submit, enabled = pw.isNotEmpty()) { Text("Connetti") } },

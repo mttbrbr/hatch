@@ -1,6 +1,15 @@
 package app.hatch.feature.session
 
 import app.hatch.core.data.KnownHostRepository
+import app.hatch.core.data.SecretRepository
+import app.hatch.core.keys.SshKeys
+import app.hatch.core.model.StoredKey
+import app.hatch.core.model.StoredPassword
+import app.hatch.core.security.BiometricResult
+import app.hatch.core.security.KeystoreVault
+import app.hatch.core.security.Sealed
+import app.hatch.core.security.SecretInvalidatedException
+import javax.crypto.Cipher
 import app.hatch.core.data.ServerRepository
 import app.hatch.core.model.AuthMethod
 import app.hatch.core.model.KnownHostKey
@@ -33,7 +42,11 @@ sealed interface SessionState {
     data object Connecting : SessionState
     class HostKeyUnknown(val presented: PresentedHostKey) : SessionState
     class HostKeyChanged(val presented: PresentedHostKey, val known: List<KnownHostKey>) : SessionState
-    data class NeedPassword(val retry: Boolean) : SessionState
+    /** [note] explains why we ask again (e.g. saved password rejected). */
+    data class NeedPassword(val retry: Boolean, val note: String? = null) : SessionState
+
+    /** UI must run BiometricPrompt with [cipher] and report back via [SessionController.onBiometric]. */
+    class NeedBiometric(val title: String, val subtitle: String, val cipher: Cipher) : SessionState
     data object Authenticating : SessionState
     data object Connected : SessionState
     data class Failed(val message: String) : SessionState
@@ -44,8 +57,19 @@ sealed interface SessionState {
 class SessionController(
     val server: Server,
     private val knownHosts: KnownHostRepository,
+    private val secrets: SecretRepository,
+    private val vault: KeystoreVault,
     private val scope: CoroutineScope,
 ) {
+    /** What the pending biometric prompt is for. */
+    private sealed interface Pending {
+        class UnlockKey(val key: StoredKey) : Pending
+        class UnlockPassword(val stored: StoredPassword) : Pending
+        class SavePassword(val chars: CharArray) : Pending
+    }
+
+    private var pending: Pending? = null
+
     private val _state = MutableStateFlow<SessionState>(SessionState.Connecting)
     val state: StateFlow<SessionState> = _state.asStateFlow()
 
@@ -77,14 +101,97 @@ class SessionController(
         }
     }
 
-    /** Takes ownership of [password] and wipes it. */
-    fun submitPassword(password: CharArray) = launch { authenticate(Credentials.Password(password)) }
+    /** Takes ownership of [password] and wipes it. [remember] stores it encrypted behind biometrics. */
+    fun submitPassword(password: CharArray, remember: Boolean = false) = launch {
+        if (!remember) return@launch authenticate(Credentials.Password(password))
+        val cipher = runCatching { vault.encryptCipher(KeystoreVault.passwordAlias(server.id)) }.getOrNull()
+        if (cipher == null) return@launch authenticate(Credentials.Password(password))
+        pending = Pending.SavePassword(password)
+        _state.value = SessionState.NeedBiometric("Salva password", "Conferma con l'impronta per ricordarla", cipher)
+    }
+
+    fun onBiometric(result: BiometricResult) {
+        val p = pending ?: return
+        pending = null
+        launch {
+            when (result) {
+                is BiometricResult.Success -> onUnlocked(p, result.cipher)
+                else -> {
+                    val msg = (result as? BiometricResult.Error)?.message
+                    when (p) {
+                        is Pending.UnlockKey -> _state.value = SessionState.Failed(msg ?: "Sblocco della chiave annullato")
+                        is Pending.UnlockPassword -> _state.value = SessionState.NeedPassword(retry = false)
+                        // Not saved; log in anyway with what was typed.
+                        is Pending.SavePassword -> {
+                            vault.delete(KeystoreVault.passwordAlias(server.id))
+                            authenticate(Credentials.Password(p.chars))
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private suspend fun onUnlocked(p: Pending, cipher: Cipher) {
+        when (p) {
+            is Pending.UnlockKey -> {
+                val pkcs8 = try {
+                    vault.open(cipher, Sealed(p.key.iv, p.key.ciphertext), p.key.aad)
+                } catch (e: Exception) {
+                    _state.value = SessionState.Failed("Chiave danneggiata o manomessa: non utilizzabile")
+                    return
+                }
+                val kp = try {
+                    SshKeys.keyPair(p.key.type, pkcs8, p.key.publicBlob)
+                } finally {
+                    pkcs8.fill(0)
+                }
+                authenticate(Credentials.PublicKey(kp))
+            }
+            is Pending.UnlockPassword -> {
+                val bytes = try {
+                    vault.open(cipher, Sealed(p.stored.iv, p.stored.ciphertext), StoredPassword.aadFor(server))
+                } catch (e: Exception) {
+                    // Host/port/user changed since saving, or data tampered: never send it.
+                    forgetSavedPassword()
+                    _state.value = SessionState.NeedPassword(false, "Password salvata non valida per questo server: reinseriscila")
+                    return
+                }
+                val chars = Secrets.utf8ToChars(bytes)
+                bytes.fill(0)
+                authenticate(Credentials.Password(chars), fromSaved = true)
+            }
+            is Pending.SavePassword -> {
+                val bytes = Secrets.charsToUtf8(p.chars)
+                try {
+                    val sealed = vault.seal(cipher, bytes, StoredPassword.aadFor(server))
+                    secrets.savePassword(StoredPassword(server.id, sealed.iv, sealed.ciphertext))
+                } finally {
+                    bytes.fill(0)
+                }
+                authenticate(Credentials.Password(p.chars), justSaved = true)
+            }
+        }
+    }
+
+    private suspend fun forgetSavedPassword() {
+        secrets.deletePassword(server.id)
+        vault.delete(KeystoreVault.passwordAlias(server.id))
+    }
+
+    /** Opens SFTP on the live connection; null if not connected. */
+    suspend fun openFiles(): app.hatch.core.transport.RemoteFiles? {
+        val conn = connection?.takeIf { state.value == SessionState.Connected && it.isAuthenticated } ?: return null
+        return conn.openFiles()
+    }
 
     /** Sends raw bytes as if typed (used by the extra-keys row). */
     fun send(bytes: ByteArray) = _terminal.value.write(bytes, 0, bytes.size)
 
     fun close(message: String = "Disconnesso") {
         job?.cancel()
+        (pending as? Pending.SavePassword)?.chars?.fill('\u0000')
+        pending = null
         _terminal.value.close()
         channel?.close(); channel = null
         connection?.close(); connection = null
@@ -98,7 +205,8 @@ class SessionController(
         job = scope.launch { block() }
     }
 
-    private suspend fun connect() {
+    /** TCP + key exchange + host key check. Returns true when ready to authenticate. */
+    private suspend fun openTransport(): Boolean {
         connection?.close(); connection = null
         _state.value = SessionState.Connecting
         val known = knownHosts.find(server.host, server.port)
@@ -108,21 +216,62 @@ class SessionController(
             is ConnectResult.Failed -> _state.value = SessionState.Failed(r.error.message ?: "Errore")
             is ConnectResult.Connected -> {
                 connection = r.connection
-                when (server.authMethod) {
-                    AuthMethod.NONE -> authenticate(Credentials.None)
-                    // Keys arrive in stage 4; until then fall back to password.
-                    else -> _state.value = SessionState.NeedPassword(retry = false)
-                }
+                return true
             }
+        }
+        return false
+    }
+
+    private suspend fun connect() {
+        if (!openTransport()) return
+        when (server.authMethod) {
+            AuthMethod.NONE -> authenticate(Credentials.None)
+            AuthMethod.KEY -> requestKeyUnlock()
+            AuthMethod.PASSWORD -> requestPassword()
         }
     }
 
-    private suspend fun authenticate(credentials: Credentials) {
+    private suspend fun requestKeyUnlock() {
+        val key = server.keyId?.let { secrets.key(it) }
+        if (key == null) {
+            _state.value = SessionState.Failed("Chiave non trovata: scegline una nelle impostazioni del server")
+            return
+        }
+        val cipher = try {
+            vault.decryptCipher(KeystoreVault.keyAlias(key.id), Sealed(key.iv, key.ciphertext))
+        } catch (e: SecretInvalidatedException) {
+            _state.value = SessionState.Failed(
+                "La chiave \"${key.name}\" non è più utilizzabile (è stata registrata una nuova impronta?). " +
+                    "Generane una nuova e autorizzala sul server."
+            )
+            return
+        }
+        pending = Pending.UnlockKey(key)
+        _state.value = SessionState.NeedBiometric("Sblocca chiave", "${key.name} → ${server.address}", cipher)
+    }
+
+    private suspend fun requestPassword() {
+        val stored = secrets.password(server.id)
+        if (stored == null) {
+            _state.value = SessionState.NeedPassword(retry = false)
+            return
+        }
+        val cipher = try {
+            vault.decryptCipher(KeystoreVault.passwordAlias(server.id), Sealed(stored.iv, stored.ciphertext))
+        } catch (e: SecretInvalidatedException) {
+            forgetSavedPassword()
+            _state.value = SessionState.NeedPassword(false, "La password salvata non è più accessibile: reinseriscila")
+            return
+        }
+        pending = Pending.UnlockPassword(stored)
+        _state.value = SessionState.NeedBiometric("Password salvata", server.address, cipher)
+    }
+
+    private suspend fun authenticate(credentials: Credentials, fromSaved: Boolean = false, justSaved: Boolean = false) {
         _state.value = SessionState.Authenticating
         // Server may drop us after a failed attempt: reconnect silently (host key is already trusted).
         if (connection?.isConnected != true) {
-            connect()
-            if (connection == null) {
+            if (!openTransport()) {
                 if (credentials is Credentials.Password) credentials.chars.fill('\u0000')
                 return
             }
@@ -145,10 +294,16 @@ class SessionController(
             _state.value = SessionState.Connected
             readLoop(ch, term)
         } catch (e: TransportError) {
-            _state.value = if (e.kind == TransportError.Kind.AUTH_FAILED && credentials is Credentials.Password) {
-                SessionState.NeedPassword(retry = true)
-            } else {
-                SessionState.Failed(e.message ?: "Errore")
+            val authFailed = e.kind == TransportError.Kind.AUTH_FAILED
+            if (authFailed && (fromSaved || justSaved)) forgetSavedPassword()
+            _state.value = when {
+                authFailed && credentials is Credentials.Password -> SessionState.NeedPassword(
+                    retry = true,
+                    note = if (fromSaved) "La password salvata è stata rifiutata ed è stata eliminata" else null,
+                )
+                authFailed && credentials is Credentials.PublicKey ->
+                    SessionState.Failed("Chiave rifiutata dal server: la chiave pubblica è in ~/.ssh/authorized_keys?")
+                else -> SessionState.Failed(e.message ?: "Errore")
             }
         }
     }
@@ -182,6 +337,8 @@ class SessionController(
 class SessionManager(
     private val servers: ServerRepository,
     private val knownHosts: KnownHostRepository,
+    private val secrets: SecretRepository,
+    private val vault: KeystoreVault,
     private val scope: CoroutineScope,
 ) {
     private val sessions = MutableStateFlow<Map<Long, SessionController>>(emptyMap())
@@ -197,14 +354,23 @@ class SessionManager(
         }
         .stateIn(scope, SharingStarted.Eagerly, emptyList())
 
+    /**
+     * Returns the live session for [serverId], or starts a new one. A session that is not
+     * connected is discarded so edits to the server (host, user, key) always take effect.
+     */
     suspend fun open(serverId: Long): SessionController? {
-        sessions.value[serverId]?.takeUnless { it.isFinished }?.let { return it }
+        sessions.value[serverId]?.let { existing ->
+            if (existing.state.value == SessionState.Connected) return existing
+            existing.close()
+        }
         val server = servers.get(serverId) ?: return null
-        return SessionController(server, knownHosts, scope).also {
+        return SessionController(server, knownHosts, secrets, vault, scope).also {
             sessions.value = sessions.value + (serverId to it)
             it.start()
         }
     }
+
+    fun existing(serverId: Long): SessionController? = sessions.value[serverId]
 
     fun close(serverId: Long) {
         sessions.value[serverId]?.close()

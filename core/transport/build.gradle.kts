@@ -14,13 +14,14 @@ dependencies {
     testImplementation(platform(libs.junit.bom))
     testImplementation(libs.junit.jupiter)
     testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(project(":core:keys"))
     testRuntimeOnly(libs.junit.platform.launcher)
 }
 
 tasks.test {
     useJUnitPlatform()
     // Integration tests against a local sshd run only when these are set.
-    listOf("HATCH_IT_HOST", "HATCH_IT_PORT", "HATCH_IT_USER", "HATCH_IT_PASSWORD").forEach { k ->
+    listOf("HATCH_IT_HOST", "HATCH_IT_PORT", "HATCH_IT_USER", "HATCH_IT_PASSWORD", "HATCH_IT_KEY").forEach { k ->
         System.getenv(k)?.let { environment(k, it) }
     }
 }

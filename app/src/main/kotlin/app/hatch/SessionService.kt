@@ -22,6 +22,21 @@ class SessionService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
+    override fun onCreate() {
+        super.onCreate()
+        instance = this
+    }
+
+    override fun onDestroy() {
+        instance = null
+        super.onDestroy()
+    }
+
+    /** Refreshes the notification without going through startForegroundService. */
+    fun update(servers: List<Server>) {
+        getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification(servers))
+    }
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val container = (application as HatchApp).container
         if (intent?.action == ACTION_DISCONNECT_ALL) {
@@ -77,11 +92,22 @@ class SessionService : Service() {
         private const val NOTIFICATION_ID = 1
         private const val ACTION_DISCONNECT_ALL = "app.hatch.DISCONNECT_ALL"
 
+        @Volatile private var instance: SessionService? = null
+
         /** Starts/updates the service, or stops it when nothing is connected. */
         fun sync(context: Context, connected: List<Server>) {
-            val intent = Intent(context, SessionService::class.java)
-            if (connected.isEmpty()) context.stopService(intent)
-            else ContextCompat.startForegroundService(context, intent)
+            val running = instance
+            when {
+                connected.isEmpty() -> running?.stopSelf()
+                // Already foreground: just refresh (starting again from background is not allowed).
+                running != null -> running.update(connected)
+                else -> try {
+                    ContextCompat.startForegroundService(context, Intent(context, SessionService::class.java))
+                } catch (e: IllegalStateException) {
+                    // Background start refused (e.g. connected while app hidden): sessions still work
+                    // while the process lives; the service starts next time the app is in front.
+                }
+            }
         }
     }
 }

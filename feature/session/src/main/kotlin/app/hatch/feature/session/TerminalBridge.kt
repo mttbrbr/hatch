@@ -3,6 +3,7 @@ package app.hatch.feature.session
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.os.PersistableBundle
 import com.termux.terminal.TerminalSession
 import com.termux.terminal.TerminalSessionClient
 import com.termux.view.TerminalView
@@ -36,7 +37,10 @@ class TerminalBridge : TerminalSessionClient {
     override fun onCopyTextToClipboard(session: TerminalSession, text: String?) {
         val v = view ?: return
         val cm = v.context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        cm.setPrimaryClip(ClipData.newPlainText("Hatch", text ?: return))
+        val clip = ClipData.newPlainText("Hatch", text ?: return)
+        // Hide the content from clipboard previews/history (ClipDescription.EXTRA_IS_SENSITIVE).
+        clip.description.extras = PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) }
+        cm.setPrimaryClip(clip)
     }
 
     override fun onPasteTextFromClipboard(session: TerminalSession?) {
