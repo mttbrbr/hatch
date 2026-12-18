@@ -48,6 +48,8 @@ class SshConnection internal constructor(private val client: SSHClient) : Closea
     suspend fun openShell(term: String, cols: Int, rows: Int): TerminalChannel = runInterruptible(Dispatchers.IO) {
         try {
             val session = client.startSession()
+            // Best effort: many servers only accept LANG/LC_* via AcceptEnv.
+            runCatching { session.setEnvVar("LANG", "en_US.UTF-8") }
             session.allocatePTY(term, cols, rows, 0, 0, emptyMap())
             SshShell(session, session.startShell())
         } catch (e: Exception) {
@@ -70,8 +72,8 @@ private class SshShell(private val session: Session, private val shell: Session.
     override val input: InputStream get() = shell.inputStream
     override val isOpen: Boolean get() = shell.isOpen
 
-    override fun write(bytes: ByteArray) {
-        shell.outputStream.apply { write(bytes); flush() }
+    override fun write(bytes: ByteArray, offset: Int, count: Int) {
+        shell.outputStream.apply { write(bytes, offset, count); flush() }
     }
 
     override fun resize(cols: Int, rows: Int) {

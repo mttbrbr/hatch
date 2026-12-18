@@ -1,0 +1,13 @@
+terminal/emulator and terminal/view are derived from the terminal-emulator and
+terminal-view libraries of Termux (https://github.com/termux/termux-app, tag
+v0.118.3), themselves based on Jack Palevich's Terminal Emulator for Android.
+These libraries are licensed under the Apache License, Version 2.0
+(see LICENSE-APACHE-2.0.txt).
+
+Changes made for Hatch:
+- TerminalSession rewritten to drive a remote byte stream (SSH) instead of a
+  local subprocess; JNI.java and the native pty code were removed.
+- OSC 52 clipboard writes from the remote side are routed to a separate,
+  ignored callback (TerminalOutput.onRemoteClipboardWrite).
+- TerminalView sets IME_FLAG_NO_PERSONALIZED_LEARNING so keyboards do not learn
+  terminal input.

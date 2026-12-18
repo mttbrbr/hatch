@@ -13,13 +13,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.GppBad
 import androidx.compose.material.icons.filled.VerifiedUser
@@ -27,7 +23,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -63,7 +58,6 @@ import app.hatch.core.model.PresentedHostKey
 @Composable
 fun SessionScreen(controller: SessionController, onExit: () -> Unit) {
     val state by controller.state.collectAsStateWithLifecycle()
-    val output by controller.output.collectAsStateWithLifecycle()
     val exit = { controller.close(); onExit() }
     BackHandler(onBack = exit)
 
@@ -85,8 +79,8 @@ fun SessionScreen(controller: SessionController, onExit: () -> Unit) {
         },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).imePadding()) {
-            Box(Modifier.weight(1f).fillMaxWidth().background(Color(0xFF101214))) {
-                OutputView(output)
+            Box(Modifier.weight(1f).fillMaxWidth().background(Color.Black)) {
+                TerminalPane(controller, Modifier.fillMaxSize())
                 when (val s = state) {
                     SessionState.Connecting, SessionState.Authenticating ->
                         CircularProgressIndicator(Modifier.align(Alignment.Center))
@@ -125,22 +119,6 @@ private fun statusLabel(s: SessionState) = when (s) {
 }
 
 @Composable
-private fun OutputView(text: String) {
-    val scroll = rememberScrollState()
-    LaunchedEffect(text) { scroll.scrollTo(scroll.maxValue) }
-    SelectionContainer {
-        Text(
-            text = text,
-            color = Color(0xFFE6E6E6),
-            fontFamily = FontFamily.Monospace,
-            fontSize = 13.sp,
-            lineHeight = 16.sp,
-            modifier = Modifier.fillMaxSize().verticalScroll(scroll).padding(8.dp),
-        )
-    }
-}
-
-@Composable
 private fun Message(text: String, modifier: Modifier, buttons: @Composable () -> Unit) {
     Column(
         modifier
@@ -155,29 +133,21 @@ private fun Message(text: String, modifier: Modifier, buttons: @Composable () ->
     }
 }
 
-/** Stage-2 line input; replaced by direct terminal input + key bar later. */
+/** Temporary key row until the full extra-keys bar (stage 5). */
 @Composable
 private fun InputBar(controller: SessionController) {
-    var line by remember { mutableStateOf("") }
-    val submit = { controller.send((line + "\r").toByteArray()); line = "" }
-    Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(8.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilledTonalButton(onClick = { controller.send(byteArrayOf(3)) }) { Text("Ctrl+C") }
-            FilledTonalButton(onClick = { controller.send(byteArrayOf(4)) }) { Text("Ctrl+D") }
-            FilledTonalButton(onClick = { controller.send(byteArrayOf(9)) }) { Text("Tab") }
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(
-                value = line,
-                onValueChange = { line = it },
-                singleLine = true,
-                placeholder = { Text("Comando") },
-                textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
-                keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Send),
-                keyboardActions = KeyboardActions(onSend = { submit() }),
-                modifier = Modifier.weight(1f),
-            )
-            IconButton(onClick = submit) { Icon(Icons.AutoMirrored.Filled.Send, "Invia") }
+    val keys = listOf(
+        "Esc" to "\u001b", "Tab" to "\t", "^C" to "\u0003", "^D" to "\u0004",
+        "←" to "\u001b[D", "↑" to "\u001b[A", "↓" to "\u001b[B", "→" to "\u001b[C",
+    )
+    Row(
+        Modifier.fillMaxWidth().background(Color(0xFF1A1C1E)).navigationBarsPadding(),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+    ) {
+        keys.forEach { (label, seq) ->
+            TextButton(onClick = { controller.send(seq.toByteArray()) }, modifier = Modifier.weight(1f)) {
+                Text(label, color = Color(0xFFE6E6E6), fontFamily = FontFamily.Monospace, maxLines = 1)
+            }
         }
     }
 }

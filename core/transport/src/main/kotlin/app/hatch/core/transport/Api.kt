@@ -32,7 +32,7 @@ class TransportError(val kind: Kind, message: String, cause: Throwable? = null) 
  */
 interface TerminalChannel : Closeable {
     val input: InputStream
-    fun write(bytes: ByteArray)
+    fun write(bytes: ByteArray, offset: Int = 0, count: Int = bytes.size)
     fun resize(cols: Int, rows: Int)
     val isOpen: Boolean
 }
