@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ">_" prompt; the wide translucent strokes fake a neon halo. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:strokeColor="#2EFF2BD6" android:strokeWidth="16"
+        android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M36,40 L50,54 L36,68 M56,68 L72,68" />
+    <path android:strokeColor="#55FF2BD6" android:strokeWidth="10"
+        android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M36,40 L50,54 L36,68 M56,68 L72,68" />
+    <path android:strokeColor="#FFFF2BD6" android:strokeWidth="6"
+        android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M36,40 L50,54 L36,68 M56,68 L72,68" />
+</vector>

@@ -35,6 +35,15 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import android.os.SystemClock
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Color
+import app.hatch.core.transport.RemoteEntry
+import app.hatch.core.ui.Hatch
+import app.hatch.core.ui.HatchFonts
+import app.hatch.core.ui.NeonProgress
+import app.hatch.core.ui.neonGlow
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -59,7 +68,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.hatch.core.transport.RemoteEntry
 import app.hatch.core.transport.RemotePaths
 import java.util.Date
 
@@ -103,7 +111,7 @@ fun SftpScreen(viewModel: SftpViewModel, title: String, onBack: () -> Unit) {
                 title = {
                     Column {
                         Text(title)
-                        Text(state.path, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.StartEllipsis)
+                        Text(state.path, style = MaterialTheme.typography.labelSmall, color = Hatch.palette.secondary, maxLines = 1, overflow = TextOverflow.StartEllipsis)
                     }
                 },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Indietro") } },
@@ -115,7 +123,12 @@ fun SftpScreen(viewModel: SftpViewModel, title: String, onBack: () -> Unit) {
             )
         },
         floatingActionButton = {
-            if (!state.disconnected) FloatingActionButton(onClick = { openDoc.launch(arrayOf("*/*")) }) {
+            if (!state.disconnected) FloatingActionButton(
+                onClick = { openDoc.launch(arrayOf("*/*")) },
+                containerColor = Hatch.palette.accent,
+                contentColor = Color.Black,
+                modifier = Modifier.neonGlow(Hatch.palette.glow(0.45f), 16.dp, 16.dp),
+            ) {
                 Icon(Icons.Filled.Upload, "Carica file")
             }
         },
@@ -123,14 +136,7 @@ fun SftpScreen(viewModel: SftpViewModel, title: String, onBack: () -> Unit) {
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
             if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
-            state.transfer?.let { t ->
-                Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                    Text("${t.label}: ${Formatter.formatShortFileSize(context, t.done)}" +
-                        if (t.total > 0) " / ${Formatter.formatShortFileSize(context, t.total)}" else "")
-                    if (t.total > 0) LinearProgressIndicator({ (t.done.toFloat() / t.total).coerceIn(0f, 1f) }, Modifier.fillMaxWidth())
-                    else LinearProgressIndicator(Modifier.fillMaxWidth())
-                }
-            }
+            state.transfer?.let { t -> TransferCard(t, Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
             if (state.disconnected) {
                 Text("Sessione non connessa: torna al terminale e riconnettiti.", Modifier.padding(16.dp))
             }
@@ -146,14 +152,15 @@ fun SftpScreen(viewModel: SftpViewModel, title: String, onBack: () -> Unit) {
                                     else -> Icons.AutoMirrored.Filled.InsertDriveFile
                                 },
                                 null,
+                                tint = entryColor(e),
                             )
                         },
-                        headlineContent = { Text(e.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        headlineContent = { Text(e.name, maxLines = 1, overflow = TextOverflow.Ellipsis, color = entryColor(e, name = true)) },
                         supportingContent = {
                             Text(
                                 "${e.permissions}  " + (if (e.isDirectory) "" else Formatter.formatShortFileSize(context, e.size) + "  ") +
                                     DateFormat.getDateFormat(context).format(Date(e.mtime * 1000)),
-                                fontFamily = FontFamily.Monospace, fontSize = 11.sp,
+                                fontFamily = HatchFonts.mono, fontSize = 11.sp, color = Hatch.palette.textFaint,
                             )
                         },
                         trailingContent = {
@@ -205,6 +212,52 @@ fun SftpScreen(viewModel: SftpViewModel, title: String, onBack: () -> Unit) {
                 }
             },
             dismissButton = { TextButton(onClick = { overwrite = null }) { Text("Annulla") } },
+        )
+    }
+}
+
+/** Like `ls --color`: directories in the secondary neon, executables in the accent. */
+@Composable
+private fun entryColor(e: RemoteEntry, name: Boolean = false): Color {
+    val p = Hatch.palette
+    return when {
+        e.isDirectory -> p.secondary
+        e.permissions.contains('x') -> p.accent
+        name -> p.text
+        else -> p.textFaint
+    }
+}
+
+@Composable
+private fun TransferCard(t: SftpViewModel.Transfer, modifier: Modifier) {
+    val p = Hatch.palette
+    val context = LocalContext.current
+    val size = { n: Long -> Formatter.formatShortFileSize(context, n) }
+    val speed = t.bytesPerSecond(SystemClock.elapsedRealtime())
+    Column(
+        modifier
+            .fillMaxWidth()
+            .border(1.dp, p.accentLine, RoundedCornerShape(12.dp))
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row {
+            Text(
+                (if (t.upload) "↑ " else "↓ ") + t.label,
+                Modifier.weight(1f),
+                style = MaterialTheme.typography.labelMedium,
+                color = p.text,
+                maxLines = 1,
+                overflow = TextOverflow.MiddleEllipsis,
+            )
+            t.fraction?.let { Text("${(it * 100).toInt()}%", style = MaterialTheme.typography.labelMedium, color = p.accent) }
+        }
+        NeonProgress(t.fraction)
+        Text(
+            size(t.done) + (if (t.total > 0) " di " + size(t.total) else "") +
+                (if (speed > 0) " · " + size(speed) + "/s" else ""),
+            style = MaterialTheme.typography.labelSmall,
+            color = p.textFaint,
         )
     }
 }

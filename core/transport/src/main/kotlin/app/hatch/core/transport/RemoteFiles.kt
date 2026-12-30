@@ -112,8 +112,9 @@ class RemoteFiles internal constructor(private val sftp: SFTPClient) : Closeable
         if (entry.isDirectory && !entry.isSymlink) sftp.rmdir(entry.path) else sftp.rm(entry.path)
     }
 
+    /** Safe from any thread (e.g. ViewModel.onCleared on main). */
     override fun close() {
-        runCatching { sftp.close() }
+        SshIo.submit { sftp.close() }
     }
 
     private fun toEntry(r: RemoteResourceInfo): RemoteEntry {

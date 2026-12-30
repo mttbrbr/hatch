@@ -9,6 +9,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.withContext
+import app.hatch.core.ui.ThemeId
+import app.hatch.core.ui.ThemeStore
+import app.hatch.ui.LauncherIcons
 
 class HatchApp : Application() {
     /** Manual DI container; everything app-wide hangs off this. */
@@ -24,6 +30,12 @@ class HatchApp : Application() {
         container.appScope.launch {
             container.sessions.connected.collect { SessionService.sync(this@HatchApp, it) }
         }
+        // Launcher icon follows the theme only when the user opted in.
+        container.appScope.launch {
+            combine(container.themes.theme, container.themes.iconFollowsTheme) { t, follow -> if (follow) t else ThemeId.DEFAULT }
+                .distinctUntilChanged()
+                .collect { target -> withContext(Dispatchers.IO) { LauncherIcons.apply(this@HatchApp, target) } }
+        }
     }
 }
 
@@ -34,6 +46,8 @@ class AppContainer(app: Application) {
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     val vault: KeystoreVault by lazy { KeystoreVault(app) }
+
+    val themes = ThemeStore(app)
 
     val sessions: SessionManager by lazy {
         SessionManager(data.servers, data.knownHosts, data.secrets, vault, appScope)

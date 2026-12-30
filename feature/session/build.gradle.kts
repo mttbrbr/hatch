@@ -20,6 +20,7 @@ dependencies {
     implementation(project(":core:transport"))
     implementation(project(":core:keys"))
     implementation(project(":core:security"))
+    implementation(project(":core:ui"))
     api(project(":terminal:view"))
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)

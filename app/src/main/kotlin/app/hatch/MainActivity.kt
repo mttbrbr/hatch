@@ -34,18 +34,25 @@ import app.hatch.feature.servers.ServerListScreen
 import app.hatch.feature.servers.ServerListViewModel
 import app.hatch.feature.session.SessionController
 import app.hatch.feature.session.SessionScreen
-import app.hatch.ui.HatchTheme
+import app.hatch.core.ui.HatchTheme
+import app.hatch.ui.SettingsScreen
+import androidx.activity.SystemBarStyle
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 // FragmentActivity: required by BiometricPrompt.
 class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
+        // Light icons on black bars, whatever the system theme.
+        enableEdgeToEdge(SystemBarStyle.dark(android.graphics.Color.BLACK), SystemBarStyle.dark(android.graphics.Color.BLACK))
         super.onCreate(savedInstanceState)
         // No screenshots, screen recording or recents thumbnails of terminal content.
         window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
         if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false)
         val container = (application as HatchApp).container
-        setContent { HatchTheme { HatchNavHost(container) } }
+        setContent {
+            val theme by container.themes.theme.collectAsStateWithLifecycle()
+            HatchTheme(theme) { HatchNavHost(container) }
+        }
     }
 }
 
@@ -56,6 +63,7 @@ private object Routes {
     const val SESSION = "session/{id}"
     fun session(id: Long) = "session/$id"
     const val KEYS = "keys"
+    const val SETTINGS = "settings"
     const val FILES = "files/{id}"
     fun files(id: Long) = "files/$id"
 }
@@ -70,13 +78,19 @@ private fun HatchNavHost(container: AppContainer) {
             val vm: ServerListViewModel = viewModel(factory = viewModelFactory {
                 initializer { ServerListViewModel(repo, container.data.knownHosts, container.data.secrets, container.vault) }
             })
+            val connected by container.sessions.connected.collectAsStateWithLifecycle()
             ServerListScreen(
                 viewModel = vm,
+                connectedIds = connected.mapTo(HashSet()) { it.id },
                 onAdd = { nav.navigate(Routes.edit(null)) },
                 onEdit = { nav.navigate(Routes.edit(it)) },
                 onConnect = { nav.navigate(Routes.session(it.id)) },
                 onKeys = { nav.navigate(Routes.KEYS) },
+                onSettings = { nav.navigate(Routes.SETTINGS) },
             )
+        }
+        composable(Routes.SETTINGS) {
+            SettingsScreen(container.themes, BuildConfig.VERSION_NAME, onBack = { nav.popBackStack() })
         }
         composable(
             Routes.EDIT,

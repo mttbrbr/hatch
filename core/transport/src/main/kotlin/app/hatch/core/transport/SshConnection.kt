@@ -1,6 +1,13 @@
 package app.hatch.core.transport
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
 import net.schmizz.sshj.SSHClient
 import net.schmizz.sshj.connection.channel.direct.Session
@@ -22,8 +29,40 @@ class SshConnection internal constructor(private val client: SSHClient) : Closea
     val isConnected: Boolean get() = client.isConnected
     val isAuthenticated: Boolean get() = client.isAuthenticated
 
-    /** Throws [TransportError] with kind AUTH_FAILED on rejection. Wipes password chars afterwards. */
-    suspend fun authenticate(username: String, credentials: Credentials) = runInterruptible(Dispatchers.IO) {
+    /**
+     * Throws [TransportError] with kind AUTH_FAILED on rejection. Wipes password chars afterwards.
+     * [onBanner] sees each banner as it arrives, while auth is still pending: Tailscale SSH
+     * "check" mode sends an approval link and holds the login until it is approved, so for
+     * [Credentials.None] the wait is extended to [APPROVAL_TIMEOUT_MS].
+     */
+    suspend fun authenticate(
+        username: String,
+        credentials: Credentials,
+        onBanner: (String) -> Unit = {},
+    ) = coroutineScope {
+        val watcher = launch(Dispatchers.Default) {
+            var last = ""
+            while (isActive) {
+                val b = client.userAuth.banner.orEmpty() // volatile in sshj
+                if (b.isNotBlank() && b != last) { last = b; onBanner(b) }
+                delay(BANNER_POLL_MS)
+            }
+        }
+        val transport = client.transport
+        val normalTimeout = transport.timeoutMs
+        if (credentials is Credentials.None) transport.timeoutMs = APPROVAL_TIMEOUT_MS
+        try {
+            runInterruptible(Dispatchers.IO) { authBlocking(username, credentials) }
+        } finally {
+            // Also covers cancellation before the blocking call started.
+            if (credentials is Credentials.Password) credentials.chars.fill('\u0000')
+            transport.timeoutMs = normalTimeout
+            // Join so no banner callback can land after we return.
+            withContext(NonCancellable) { watcher.cancelAndJoin() }
+        }
+    }
+
+    private fun authBlocking(username: String, credentials: Credentials) {
         val methods: List<AuthMethod> = when (credentials) {
             is Credentials.Password -> {
                 val finder = OneShotPassword(credentials.chars)
@@ -68,11 +107,18 @@ class SshConnection internal constructor(private val client: SSHClient) : Closea
         }
     }
 
+    /** Safe from any thread: the disconnect runs in the background. */
     override fun close() {
-        runCatching { client.disconnect() }
+        SshIo.submit { client.disconnect() }
     }
 
     /** Hands the password to sshj without retries; sshj copies what it needs. */
+    companion object {
+        /** Time to open the browser and approve a Tailscale SSH check. */
+        const val APPROVAL_TIMEOUT_MS = 10 * 60_000
+        private const val BANNER_POLL_MS = 200L
+    }
+
     private class OneShotPassword(private val chars: CharArray) : PasswordFinder {
         override fun reqPassword(resource: Resource<*>?): CharArray = chars.copyOf()
         override fun shouldRetry(resource: Resource<*>?) = false
@@ -87,12 +133,21 @@ private class SshShell(private val session: Session, private val shell: Session.
         shell.outputStream.apply { write(bytes, offset, count); flush() }
     }
 
+    private val control = SshIo.serial("HatchSshControl")
+
+    /** Non-blocking, any thread (the view calls it on the main thread when the keyboard opens). */
     override fun resize(cols: Int, rows: Int) {
-        runCatching { shell.changeWindowDimensions(cols, rows, 0, 0) }
+        runCatching { control.execute { runCatching { shell.changeWindowDimensions(cols, rows, 0, 0) } } }
     }
 
+    /** Non-blocking, any thread; runs after any pending resize. */
     override fun close() {
-        runCatching { shell.close() }
-        runCatching { session.close() }
+        runCatching {
+            control.execute {
+                runCatching { shell.close() }
+                runCatching { session.close() }
+            }
+        }
+        control.shutdown()
     }
 }

@@ -27,3 +27,5 @@ include(":feature:sftp")
 include(":terminal:emulator")
 include(":terminal:view")
 include(":feature:servers")
+
+include(":core:ui")

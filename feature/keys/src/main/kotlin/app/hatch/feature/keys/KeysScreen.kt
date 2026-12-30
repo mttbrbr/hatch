@@ -9,6 +9,25 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.filled.Fingerprint
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import app.hatch.core.model.RandomArt
+import app.hatch.core.ui.FingerprintChunks
+import app.hatch.core.ui.Hatch
+import app.hatch.core.ui.Kicker
+import app.hatch.core.ui.NeonTag
+import app.hatch.core.ui.RandomArtView
+import app.hatch.core.ui.neonGlow
+import java.text.DateFormat
+import java.util.Date
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -100,8 +119,11 @@ fun KeysScreen(viewModel: KeysViewModel, onBack: () -> Unit) {
                 Column {
                     ExtendedFloatingActionButton(
                         onClick = { menu = true },
+                        containerColor = Hatch.palette.accent,
+                        contentColor = Color.Black,
+                        modifier = Modifier.neonGlow(Hatch.palette.glow(0.45f), 16.dp, 16.dp),
                         icon = { Icon(Icons.Filled.Add, null) },
-                        text = { Text("Chiave") },
+                        text = { Text("chiave", fontWeight = FontWeight.Bold) },
                     )
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                         DropdownMenuItem(text = { Text("Genera ed25519") }, onClick = { menu = false; showGenerate = true })
@@ -126,25 +148,9 @@ fun KeysScreen(viewModel: KeysViewModel, onBack: () -> Unit) {
                     }
                 }
             }
-            item {
-                Text(
-                    "Le chiavi private restano cifrate sul telefono e si sbloccano solo con l'impronta. " +
-                        "Non possono essere esportate: si condivide solo la chiave pubblica. " +
-                        "Se registri una nuova impronta, le chiavi esistenti diventano inutilizzabili (protezione voluta).",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                )
-            }
+            item { VaultCard(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
             items(keys.orEmpty(), key = { it.id }) { k ->
-                ListItem(
-                    modifier = Modifier.clickable { selected = k },
-                    leadingContent = { Icon(Icons.Filled.Key, null) },
-                    headlineContent = { Text(k.name) },
-                    supportingContent = {
-                        Text("${k.type}\n${k.fingerprint}", fontFamily = FontFamily.Monospace, fontSize = 11.sp)
-                    },
-                )
+                KeyCard(k, Modifier.padding(horizontal = 16.dp, vertical = 5.dp)) { selected = k }
             }
         }
     }
@@ -157,6 +163,68 @@ fun KeysScreen(viewModel: KeysViewModel, onBack: () -> Unit) {
         viewModel.import(name, text, pass, auth)
     }
     selected?.let { k -> KeyDetails(k, viewModel, onDismiss = { selected = null }) }
+}
+
+/** What protects the keys, in one glance. */
+@Composable
+private fun VaultCard(modifier: Modifier) {
+    val p = Hatch.palette
+    Column(
+        modifier
+            .fillMaxWidth()
+            .border(1.dp, p.accentLine, RoundedCornerShape(16.dp))
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier
+                    .size(44.dp)
+                    .neonGlow(p.glow(0.35f), 14.dp, 12.dp, stroke = true)
+                    .border(1.dp, p.accentLine, RoundedCornerShape(12.dp)),
+                contentAlignment = Alignment.Center,
+            ) { Icon(Icons.Filled.Fingerprint, null, tint = p.accent) }
+            Column(Modifier.padding(start = 14.dp)) {
+                Text("Cifrate nel chip sicuro del telefono.", style = MaterialTheme.typography.bodySmall, color = p.text)
+                Text("Impronta richiesta a ogni uso.", style = MaterialTheme.typography.bodySmall, color = p.accent)
+            }
+        }
+        Text(
+            "Non possono essere esportate: si condivide solo la chiave pubblica. " +
+                "Se registri una nuova impronta, le chiavi esistenti diventano inutilizzabili (protezione voluta).",
+            style = MaterialTheme.typography.labelSmall,
+            color = p.textMuted,
+        )
+    }
+}
+
+@Composable
+private fun KeyCard(k: StoredKey, modifier: Modifier, onClick: () -> Unit) {
+    val p = Hatch.palette
+    val shape = RoundedCornerShape(16.dp)
+    val ed = k.type == "ssh-ed25519"
+    Column(
+        modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(p.surface)
+            .border(1.dp, p.hairline, shape)
+            .clickable(onClick = onClick)
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(k.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, color = Color.White, maxLines = 1)
+            val (label, bits) = RandomArt.describe(k.publicBlob)
+            NeonTag(if (ed) label else "$label $bits", if (ed) p.accent else p.textMuted, outline = if (ed) p.accentLine else p.outline)
+        }
+        FingerprintChunks(k.fingerprint)
+        Text(
+            "creata " + DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(k.createdAt)),
+            style = MaterialTheme.typography.labelSmall,
+            color = p.textFaint,
+        )
+    }
 }
 
 @Composable
@@ -265,9 +333,10 @@ private fun KeyDetails(key: StoredKey, viewModel: KeysViewModel, onDismiss: () -
         onDismissRequest = onDismiss,
         title = { Text(key.name) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(key.fingerprint, fontFamily = FontFamily.Monospace, fontSize = 11.sp)
-                Text("Chiave pubblica", style = MaterialTheme.typography.labelMedium)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.verticalScroll(rememberScrollState())) {
+                RandomArtView(key.publicBlob, Modifier.align(Alignment.CenterHorizontally))
+                FingerprintChunks(key.fingerprint)
+                Kicker("Chiave pubblica", Modifier.padding(top = 6.dp))
                 SelectionContainer { Text(line, fontFamily = FontFamily.Monospace, fontSize = 10.sp) }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { copy(context, line) }) { Text("Copia") }

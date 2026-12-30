@@ -61,14 +61,31 @@ localhost only.
 
 | Module | What |
 |---|---|
-| `core:model` | Plain Kotlin models, address parser, host key policy |
+| `core:model` | Plain Kotlin models, address parser, host key policy, OpenSSH randomart |
 | `core:keys` | Generate/import SSH keys (sshj + BouncyCastle) |
 | `core:transport` | SSH connection, shell, SFTP (sshj). `TerminalChannel` is the seam for mosh later |
 | `core:security` | Android Keystore vault, BiometricPrompt |
 | `core:data` | Room: servers, known hosts, encrypted secrets, snippets |
+| `core:ui` | Themes (palettes + terminal ANSI colors), bundled fonts, neon components |
 | `terminal/*` | Termux terminal-emulator/view (Apache-2.0, modified, see `terminal/NOTICE`) |
 | `feature/*` | Compose screens: servers, session, keys, sftp |
 | `app` | Activity, navigation, foreground service |
+
+## Look and feel
+
+True black (`#000`) everywhere for AMOLED; color comes from thin outlines and text, and glow
+marks only active state (live session, locked CTRL, cursor). Four themes, picked in
+Settings: Phosphor (default), Ice, Synthwave, Amber CRT. Each theme also sets the terminal's
+16 ANSI colors (tested for WCAG AA contrast on black) and, if enabled, the launcher icon via
+one `activity-alias` per theme.
+
+Fonts are bundled, never downloaded: JetBrains Mono NL (no ligatures, so one glyph per
+terminal cell) and Space Grotesk, both SIL OFL; sources and hashes in `core/ui/NOTICE`.
+
+The host key dialog shows the same randomart as `ssh-keygen -lv` (tested against real
+`ssh-keygen` output) and the fingerprint in groups of four, so it can be compared with
+`ssh-keygen -lvf /etc/ssh/ssh_host_ed25519_key.pub` on the server. The picture is a
+comparison aid only: trust is still decided by the exact key match.
 
 ## Security model
 

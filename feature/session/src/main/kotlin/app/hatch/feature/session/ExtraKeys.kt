@@ -3,6 +3,8 @@ package app.hatch.feature.session
 import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
@@ -25,7 +27,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.draw.drawBehind
+import app.hatch.core.ui.Hatch
+import app.hatch.core.ui.HatchFonts
+import app.hatch.core.ui.neonGlow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -87,9 +92,17 @@ fun ExtraKeysBar(keys: TerminalKeys, modifier: Modifier = Modifier) {
     keys.ctrl.onChange = { ctrlMode = it }
     keys.alt.onChange = { altMode = it }
 
-    Column(modifier.fillMaxWidth().background(Color(0xFF16181A)).padding(vertical = 2.dp)) {
+    val p = Hatch.palette
+    Column(
+        modifier
+            .fillMaxWidth()
+            .background(p.surface)
+            .drawBehind { drawLine(p.hairline, androidx.compose.ui.geometry.Offset(0f, 0f), androidx.compose.ui.geometry.Offset(size.width, 0f), 1.dp.toPx()) }
+            .padding(horizontal = 4.dp, vertical = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
         ROWS.forEach { row ->
-            Row(Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 row.forEach { key ->
                     val mode = when (key) {
                         is BarKey.Mod -> if (key.label == "CTRL") ctrlMode else altMode
@@ -126,18 +139,29 @@ private fun KeyButton(
     val view = LocalView.current
     val scope = rememberCoroutineScope()
     var pressed by remember { mutableStateOf(false) }
+    val p = Hatch.palette
+    val shape = RoundedCornerShape(8.dp)
+    val locked = mode == StickyModifier.Mode.LOCKED
+    val once = mode == StickyModifier.Mode.ONCE
     val bg = when {
-        mode == StickyModifier.Mode.LOCKED -> Color(0xFF2E7D32)
-        mode == StickyModifier.Mode.ONCE -> Color(0xFF3D5AFE)
-        pressed -> Color(0xFF3A3D40)
+        locked -> p.accent
+        pressed -> p.surfaceHighest
         else -> Color.Transparent
     }
+    val fg = when {
+        locked -> p.onAccent
+        once -> p.accent
+        else -> Color(0xFFD5D8DC)
+    }
+    val line = if (once || locked) p.accent else p.hairline
+    val glow = if (once || locked) Modifier.neonGlow(p.glow(0.5f), 8.dp, 8.dp, stroke = once) else Modifier
     val repeats = key is BarKey.Code && key.repeat
     Box(
         modifier
             .height(40.dp)
-            .padding(1.dp)
-            .background(bg, RoundedCornerShape(6.dp))
+            .then(glow)
+            .background(bg, shape)
+            .border(1.dp, line, shape)
             .pointerInput(key) {
                 awaitEachGesture {
                     awaitFirstDown()
@@ -164,9 +188,9 @@ private fun KeyButton(
     ) {
         Text(
             key.label,
-            color = Color(0xFFE6E6E6),
-            fontFamily = FontFamily.Monospace,
-            fontWeight = if (key is BarKey.Mod) FontWeight.Bold else FontWeight.Normal,
+            color = fg,
+            fontFamily = HatchFonts.mono,
+            fontWeight = if (key is BarKey.Mod) FontWeight.Bold else FontWeight.Medium,
             fontSize = if (key.label.length > 2) 11.sp else 15.sp,
             maxLines = 1,
         )

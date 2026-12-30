@@ -34,8 +34,16 @@ class TransportError(val kind: Kind, message: String, cause: Throwable? = null) 
  * mosh would provide another implementation later.
  */
 interface TerminalChannel : Closeable {
+    /** Blocking reads: background thread only. */
     val input: InputStream
+
+    /** Blocking socket write: never on the Android main thread. */
     fun write(bytes: ByteArray, offset: Int = 0, count: Int = bytes.size)
+
+    /** Non-blocking, safe from any thread. */
     fun resize(cols: Int, rows: Int)
     val isOpen: Boolean
+
+    /** Non-blocking, safe from any thread. */
+    override fun close()
 }

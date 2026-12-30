@@ -2,6 +2,7 @@ package app.hatch.feature.sftp
 
 import android.content.ContentResolver
 import android.net.Uri
+import android.os.SystemClock
 import android.provider.OpenableColumns
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -20,7 +21,21 @@ import java.nio.charset.CodingErrorAction
 
 class SftpViewModel(private val open: suspend () -> RemoteFiles?) : ViewModel() {
 
-    data class Transfer(val label: String, val done: Long, val total: Long)
+    data class Transfer(
+        val label: String,
+        val done: Long,
+        val total: Long,
+        val upload: Boolean,
+        /** elapsedRealtime at start, for the speed readout. */
+        val startedAt: Long,
+    ) {
+        val fraction: Float? get() = if (total > 0) (done.toFloat() / total).coerceIn(0f, 1f) else null
+
+        fun bytesPerSecond(now: Long): Long {
+            val ms = now - startedAt
+            return if (ms < 300) 0 else done * 1000 / ms
+        }
+    }
 
     data class Editor(
         val entry: RemoteEntry,
@@ -94,8 +109,9 @@ class SftpViewModel(private val open: suspend () -> RemoteFiles?) : ViewModel() 
 
     fun download(entry: RemoteEntry, target: Uri, resolver: ContentResolver) = run(null) { f ->
         withContext(Dispatchers.IO) {
+            val started = SystemClock.elapsedRealtime()
             resolver.openOutputStream(target, "wt")?.use { out ->
-                f.download(entry.path, out) { n -> progress(entry.name, n, entry.size) }
+                f.download(entry.path, out) { n -> progress(entry.name, n, entry.size, false, started) }
             } ?: error("Impossibile scrivere il file locale")
         }
         _state.update { it.copy(transfer = null, message = "Scaricato ${entry.name}") }
@@ -111,8 +127,9 @@ class SftpViewModel(private val open: suspend () -> RemoteFiles?) : ViewModel() 
             return@run
         }
         withContext(Dispatchers.IO) {
+            val started = SystemClock.elapsedRealtime()
             resolver.openInputStream(source)?.use { input ->
-                f.upload(input, target) { n -> progress(safe, n, size) }
+                f.upload(input, target) { n -> progress(safe, n, size, true, started) }
             } ?: error("Impossibile leggere il file")
         }
         _state.update { it.copy(transfer = null, message = "Caricato $safe") }
@@ -163,8 +180,8 @@ class SftpViewModel(private val open: suspend () -> RemoteFiles?) : ViewModel() 
         _state.update { it.copy(entries = list) }
     }
 
-    private fun progress(label: String, done: Long, total: Long) =
-        _state.update { it.copy(transfer = Transfer(label, done, total)) }
+    private fun progress(label: String, done: Long, total: Long, upload: Boolean, started: Long) =
+        _state.update { it.copy(transfer = Transfer(label, done, total, upload, started)) }
 
     private fun run(loadingLabel: String?, block: suspend (RemoteFiles) -> Unit) {
         val f = files ?: return

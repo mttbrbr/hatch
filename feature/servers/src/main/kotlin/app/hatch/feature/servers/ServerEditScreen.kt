@@ -125,7 +125,11 @@ fun ServerEditScreen(viewModel: ServerEditViewModel, onDone: () -> Unit, onManag
                         selected = d.authMethod == m,
                         onClick = { viewModel.edit { it.copy(authMethod = m) } },
                         shape = SegmentedButtonDefaults.itemShape(i, methods.size),
-                    ) { Text(m.label()) }
+                        colors = SegmentedButtonDefaults.colors(
+                            activeContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                            activeContentColor = MaterialTheme.colorScheme.primary,
+                        ),
+                    ) { Text(m.shortLabel(), maxLines = 1, style = MaterialTheme.typography.labelMedium) }
                 }
             }
             if (d.authMethod == AuthMethod.KEY) {

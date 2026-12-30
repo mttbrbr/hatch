@@ -12,6 +12,7 @@ import app.hatch.core.security.SecretInvalidatedException
 import javax.crypto.Cipher
 import app.hatch.core.data.ServerRepository
 import app.hatch.core.model.AuthMethod
+import app.hatch.core.model.BannerLinks
 import app.hatch.core.model.KnownHostKey
 import app.hatch.core.model.PresentedHostKey
 import app.hatch.core.model.Server
@@ -48,6 +49,9 @@ sealed interface SessionState {
     /** UI must run BiometricPrompt with [cipher] and report back via [SessionController.onBiometric]. */
     class NeedBiometric(val title: String, val subtitle: String, val cipher: Cipher) : SessionState
     data object Authenticating : SessionState
+
+    /** Login held by the server until the user approves [url] in a browser (Tailscale SSH check). */
+    data class AwaitingApproval(val url: String, val message: String) : SessionState
     data object Connected : SessionState
     data class Failed(val message: String) : SessionState
     data class Closed(val message: String) : SessionState
@@ -280,7 +284,13 @@ class SessionController(
         val conn = connection!!
         val term = _terminal.value
         try {
-            conn.authenticate(server.username, credentials)
+            conn.authenticate(server.username, credentials) { banner ->
+                val url = BannerLinks.firstHttps(banner) ?: return@authenticate
+                val st = _state.value
+                if (st == SessionState.Authenticating || st is SessionState.AwaitingApproval) {
+                    _state.value = SessionState.AwaitingApproval(url, banner.trim())
+                }
+            }
             conn.banner?.let { b ->
                 val bytes = b.replace("\r\n", "\n").replace("\n", "\r\n").toByteArray()
                 term.feed(bytes, bytes.size)
@@ -300,6 +310,10 @@ class SessionController(
                 authFailed && credentials is Credentials.Password -> SessionState.NeedPassword(
                     retry = true,
                     note = if (fromSaved) "La password salvata è stata rifiutata ed è stata eliminata" else null,
+                )
+                authFailed && credentials is Credentials.None -> SessionState.Failed(
+                    "Tailscale SSH ha rifiutato l'accesso: controlla le regole SSH del tailnet " +
+                        "o, se c'era un link da approvare, riprova e approvalo entro 10 minuti."
                 )
                 authFailed && credentials is Credentials.PublicKey ->
                     SessionState.Failed("Chiave rifiutata dal server: la chiave pubblica è in ~/.ssh/authorized_keys?")

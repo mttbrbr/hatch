@@ -1,7 +1,6 @@
 package app.hatch.feature.session
 
 import android.content.Context
-import android.graphics.Typeface
 import android.util.TypedValue
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -12,6 +11,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.res.ResourcesCompat
+import app.hatch.core.ui.Hatch
+import app.hatch.core.ui.R as UiR
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.termux.terminal.TerminalSession
 import com.termux.view.TerminalView
@@ -22,6 +24,8 @@ import com.termux.view.TerminalViewClient
 fun TerminalPane(controller: SessionController, keys: TerminalKeys, modifier: Modifier = Modifier) {
     val terminal by controller.terminal.collectAsStateWithLifecycle()
     val holder = remember { arrayOfNulls<TerminalView>(1) }
+    // Read here so a theme change recomposes and re-colors the emulator.
+    val palette = Hatch.palette
 
     DisposableEffect(controller) {
         onDispose { holder[0]?.let(controller.bridge::detach) }
@@ -35,8 +39,9 @@ fun TerminalPane(controller: SessionController, keys: TerminalKeys, modifier: Mo
                 val client = ViewClient(this, keys)
                 keys.view = this
                 setTerminalViewClient(client)
-                setTypeface(Typeface.MONOSPACE)
-                setTextSize(client.textSizePx)
+                setTextSize(client.textSizePx) // creates the renderer: must come before setTypeface
+                // Bundled font, no ligatures: one glyph per cell.
+                ResourcesCompat.getFont(ctx, UiR.font.jetbrains_mono_regular)?.let(::setTypeface)
                 isFocusable = true
                 isFocusableInTouchMode = true
                 keepScreenOn = true
@@ -47,6 +52,8 @@ fun TerminalPane(controller: SessionController, keys: TerminalKeys, modifier: Mo
         update = { view ->
             controller.bridge.attach(view)
             if (view.currentSession !== terminal) view.attachSession(terminal)
+            TerminalTheme.install(palette)
+            if (TerminalTheme.refresh(terminal.emulator)) view.invalidate()
         },
     )
 }
