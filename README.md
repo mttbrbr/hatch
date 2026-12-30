@@ -20,10 +20,11 @@ adb install -r app/build/outputs/apk/release/app-release.apk
 
 Dependencies are verified against `gradle/verification-metadata.xml`
 (SHA-256 for everything, PGP signatures where the publisher signs, e.g. sshj and
-BouncyCastle). After adding or updating a dependency, regenerate it and review the diff:
+BouncyCastle). After adding or updating a dependency, regenerate it and review the diff. Use an empty
+Gradle home: with a warm cache Gradle can leave files out, and the build then fails on a fresh clone.
 
 ```sh
-./gradlew --write-verification-metadata pgp,sha256 --export-keys assembleDebug assembleRelease test assembleDebugAndroidTest
+GRADLE_USER_HOME=$(mktemp -d) ./gradlew --write-verification-metadata pgp,sha256 --export-keys assembleDebug assembleRelease test assembleDebugAndroidTest
 ```
 
 ### Release signing

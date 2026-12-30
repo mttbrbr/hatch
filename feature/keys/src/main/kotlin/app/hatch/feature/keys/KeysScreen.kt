@@ -254,8 +254,15 @@ private fun ImportDialog(viewModel: KeysViewModel, onDismiss: () -> Unit, onImpo
         if (uri != null) {
             // Cap the size: private keys are a few KB.
             context.contentResolver.openInputStream(uri)?.use { s ->
-                val bytes = s.readNBytes(64 * 1024)
-                text = String(bytes, Charsets.UTF_8)
+                // InputStream.readNBytes needs API 33, the app supports API 30.
+                val bytes = ByteArray(64 * 1024)
+                var size = 0
+                while (size < bytes.size) {
+                    val read = s.read(bytes, size, bytes.size - size)
+                    if (read < 0) break
+                    size += read
+                }
+                text = String(bytes, 0, size, Charsets.UTF_8)
                 bytes.fill(0)
             }
             fileNote = true
