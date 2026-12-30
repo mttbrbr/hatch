@@ -4,10 +4,10 @@ import androidx.compose.ui.graphics.Color
 
 /** User-selectable look. Stored by [name] in preferences: never rename entries. */
 enum class ThemeId(val label: String, val tagline: String) {
-    PHOSPHOR("Phosphor", "Verde fosforo, ciano e ambra. Leggibile per ore."),
-    ICE("Ice", "Ciano elettrico e lilla. Pulito e tecnico."),
-    SYNTHWAVE("Synthwave", "Magenta e ciano anni 80. Molto carattere."),
-    AMBER("Amber CRT", "Monitor ambra. Caldo e riposante di notte."),
+    PHOSPHOR("Phosphor", "Phosphor green, cyan and amber. Readable for hours."),
+    ICE("Ice", "Electric cyan and lilac. Clean and technical."),
+    SYNTHWAVE("Synthwave", "80s magenta and cyan. Lots of character."),
+    AMBER("Amber CRT", "Amber monitor. Warm and restful at night."),
     ;
 
     companion object {

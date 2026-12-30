@@ -1,7 +1,11 @@
-# Hatch
+<p align="center"><img src="docs/images/icon.svg" width="96" alt="Hatch icon"></p>
+<h1 align="center">Hatch</h1>
 
 Personal SSH client for Android: server list, full terminal, ed25519 keys behind
 biometrics, host key verification, extra keys bar, snippets and SFTP.
+
+Only the source code is distributed: there is no prebuilt APK. There are no screenshots here because
+the app blocks them (`FLAG_SECURE`, see the security model).
 
 ## Build
 
@@ -125,3 +129,12 @@ Known limits:
 - A debug build is debuggable: anyone with the unlocked phone and USB debugging can read
   app data. Use the release build day to day and keep USB debugging off.
 - No independent security audit.
+
+## License
+
+[MIT](LICENSE), except for bundled third-party material, which keeps its own licence: the Termux
+terminal emulator and view in `terminal/` (Apache-2.0, see `terminal/NOTICE`) and the fonts in
+`core/ui` (SIL OFL, see `core/ui/NOTICE`).
+
+The key pairs in `core/keys/src/test/resources/keys` are throwaway test fixtures. Never use them for
+a real server.

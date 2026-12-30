@@ -111,7 +111,7 @@ class SessionController(
         val cipher = runCatching { vault.encryptCipher(KeystoreVault.passwordAlias(server.id)) }.getOrNull()
         if (cipher == null) return@launch authenticate(Credentials.Password(password))
         pending = Pending.SavePassword(password)
-        _state.value = SessionState.NeedBiometric("Salva password", "Conferma con l'impronta per ricordarla", cipher)
+        _state.value = SessionState.NeedBiometric("Save password", "Confirm with your fingerprint to remember it", cipher)
     }
 
     fun onBiometric(result: BiometricResult) {
@@ -123,7 +123,7 @@ class SessionController(
                 else -> {
                     val msg = (result as? BiometricResult.Error)?.message
                     when (p) {
-                        is Pending.UnlockKey -> _state.value = SessionState.Failed(msg ?: "Sblocco della chiave annullato")
+                        is Pending.UnlockKey -> _state.value = SessionState.Failed(msg ?: "Key unlock cancelled")
                         is Pending.UnlockPassword -> _state.value = SessionState.NeedPassword(retry = false)
                         // Not saved; log in anyway with what was typed.
                         is Pending.SavePassword -> {
@@ -142,7 +142,7 @@ class SessionController(
                 val pkcs8 = try {
                     vault.open(cipher, Sealed(p.key.iv, p.key.ciphertext), p.key.aad)
                 } catch (e: Exception) {
-                    _state.value = SessionState.Failed("Chiave danneggiata o manomessa: non utilizzabile")
+                    _state.value = SessionState.Failed("Key damaged or tampered with: unusable")
                     return
                 }
                 val kp = try {
@@ -158,7 +158,7 @@ class SessionController(
                 } catch (e: Exception) {
                     // Host/port/user changed since saving, or data tampered: never send it.
                     forgetSavedPassword()
-                    _state.value = SessionState.NeedPassword(false, "Password salvata non valida per questo server: reinseriscila")
+                    _state.value = SessionState.NeedPassword(false, "Saved password not valid for this server: enter it again")
                     return
                 }
                 val chars = Secrets.utf8ToChars(bytes)
@@ -192,7 +192,7 @@ class SessionController(
     /** Sends raw bytes as if typed (used by the extra-keys row). */
     fun send(bytes: ByteArray) = _terminal.value.write(bytes, 0, bytes.size)
 
-    fun close(message: String = "Disconnesso") {
+    fun close(message: String = "Disconnected") {
         job?.cancel()
         (pending as? Pending.SavePassword)?.chars?.fill('\u0000')
         pending = null
@@ -217,7 +217,7 @@ class SessionController(
         when (val r = SshConnector.connect(server.host, server.port, known)) {
             is ConnectResult.HostKeyUnknown -> _state.value = SessionState.HostKeyUnknown(r.presented)
             is ConnectResult.HostKeyChanged -> _state.value = SessionState.HostKeyChanged(r.presented, r.known)
-            is ConnectResult.Failed -> _state.value = SessionState.Failed(r.error.message ?: "Errore")
+            is ConnectResult.Failed -> _state.value = SessionState.Failed(r.error.message ?: "Error")
             is ConnectResult.Connected -> {
                 connection = r.connection
                 return true
@@ -238,20 +238,20 @@ class SessionController(
     private suspend fun requestKeyUnlock() {
         val key = server.keyId?.let { secrets.key(it) }
         if (key == null) {
-            _state.value = SessionState.Failed("Chiave non trovata: scegline una nelle impostazioni del server")
+            _state.value = SessionState.Failed("Key not found: choose one in the server settings")
             return
         }
         val cipher = try {
             vault.decryptCipher(KeystoreVault.keyAlias(key.id), Sealed(key.iv, key.ciphertext))
         } catch (e: SecretInvalidatedException) {
             _state.value = SessionState.Failed(
-                "La chiave \"${key.name}\" non è più utilizzabile (è stata registrata una nuova impronta?). " +
-                    "Generane una nuova e autorizzala sul server."
+                "The key \"${key.name}\" can no longer be used (was a new fingerprint enrolled?). " +
+                    "Generate a new one and authorize it on the server."
             )
             return
         }
         pending = Pending.UnlockKey(key)
-        _state.value = SessionState.NeedBiometric("Sblocca chiave", "${key.name} → ${server.address}", cipher)
+        _state.value = SessionState.NeedBiometric("Unlock key", "${key.name} → ${server.address}", cipher)
     }
 
     private suspend fun requestPassword() {
@@ -264,11 +264,11 @@ class SessionController(
             vault.decryptCipher(KeystoreVault.passwordAlias(server.id), Sealed(stored.iv, stored.ciphertext))
         } catch (e: SecretInvalidatedException) {
             forgetSavedPassword()
-            _state.value = SessionState.NeedPassword(false, "La password salvata non è più accessibile: reinseriscila")
+            _state.value = SessionState.NeedPassword(false, "The saved password is no longer accessible: enter it again")
             return
         }
         pending = Pending.UnlockPassword(stored)
-        _state.value = SessionState.NeedBiometric("Password salvata", server.address, cipher)
+        _state.value = SessionState.NeedBiometric("Saved password", server.address, cipher)
     }
 
     private suspend fun authenticate(credentials: Credentials, fromSaved: Boolean = false, justSaved: Boolean = false) {
@@ -309,15 +309,15 @@ class SessionController(
             _state.value = when {
                 authFailed && credentials is Credentials.Password -> SessionState.NeedPassword(
                     retry = true,
-                    note = if (fromSaved) "La password salvata è stata rifiutata ed è stata eliminata" else null,
+                    note = if (fromSaved) "The saved password was rejected and has been deleted" else null,
                 )
                 authFailed && credentials is Credentials.None -> SessionState.Failed(
-                    "Tailscale SSH ha rifiutato l'accesso: controlla le regole SSH del tailnet " +
-                        "o, se c'era un link da approvare, riprova e approvalo entro 10 minuti."
+                    "Tailscale SSH refused access: check the SSH rules of your tailnet " +
+                        "or, if there was a link to approve, try again and approve it within 10 minutes."
                 )
                 authFailed && credentials is Credentials.PublicKey ->
-                    SessionState.Failed("Chiave rifiutata dal server: la chiave pubblica è in ~/.ssh/authorized_keys?")
-                else -> SessionState.Failed(e.message ?: "Errore")
+                    SessionState.Failed("Key rejected by the server: is the public key in ~/.ssh/authorized_keys?")
+                else -> SessionState.Failed(e.message ?: "Error")
             }
         }
     }
@@ -330,9 +330,9 @@ class SessionController(
                 if (n < 0) break
                 runInterruptible(Dispatchers.IO) { term.feed(buf, n) }
             }
-            "Sessione terminata dal server"
+            "Session closed by the server"
         } catch (e: Exception) {
-            "Connessione persa"
+            "Connection lost"
         }
         if (state.value is SessionState.Connected) {
             term.finish(message)

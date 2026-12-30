@@ -94,8 +94,8 @@ fun ServerListScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 HatchWordmark(Modifier.weight(1f), size = 30)
-                IconButton(onClick = onKeys) { Icon(Icons.Outlined.Key, "Chiavi SSH", tint = p.textMuted) }
-                IconButton(onClick = onSettings) { Icon(Icons.Outlined.Tune, "Impostazioni", tint = p.textMuted) }
+                IconButton(onClick = onKeys) { Icon(Icons.Outlined.Key, "SSH keys", tint = p.textMuted) }
+                IconButton(onClick = onSettings) { Icon(Icons.Outlined.Tune, "Settings", tint = p.textMuted) }
             }
         },
         floatingActionButton = {
@@ -155,30 +155,30 @@ fun ServerListScreen(
     pendingForget?.let { server ->
         AlertDialog(
             onDismissRequest = { pendingForget = null },
-            title = { Text("Dimenticare la host key?") },
+            title = { Text("Forget the host key?") },
             text = {
                 Text(
-                    "Hatch dimenticherà la chiave salvata per ${server.host}:${server.port}. " +
-                        "Alla prossima connessione dovrai verificare di nuovo l'impronta. " +
-                        "Fallo solo se sai perché la chiave del server è cambiata."
+                    "Hatch will forget the key saved for ${server.host}:${server.port}. " +
+                        "You will have to verify the fingerprint again at the next connection. " +
+                        "Do this only if you know why the server key changed."
                 )
             },
             confirmButton = {
-                TextButton(onClick = { viewModel.forgetHostKey(server); pendingForget = null }) { Text("Dimentica", color = Hatch.palette.danger) }
+                TextButton(onClick = { viewModel.forgetHostKey(server); pendingForget = null }) { Text("Forget", color = Hatch.palette.danger) }
             },
-            dismissButton = { TextButton(onClick = { pendingForget = null }) { Text("Annulla") } },
+            dismissButton = { TextButton(onClick = { pendingForget = null }) { Text("Cancel") } },
         )
     }
 
     pendingDelete?.let { server ->
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
-            title = { Text("Eliminare ${server.displayName}?") },
-            text = { Text("Il server verrà rimosso dall'elenco.") },
+            title = { Text("Delete ${server.displayName}?") },
+            text = { Text("The server will be removed from the list.") },
             confirmButton = {
-                TextButton(onClick = { viewModel.delete(server.id); pendingDelete = null }) { Text("Elimina", color = Hatch.palette.danger) }
+                TextButton(onClick = { viewModel.delete(server.id); pendingDelete = null }) { Text("Delete", color = Hatch.palette.danger) }
             },
-            dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text("Annulla") } },
+            dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text("Cancel") } },
         )
     }
 }
@@ -194,7 +194,7 @@ private fun LivePill(count: Int, modifier: Modifier) {
     ) {
         StatusDot(p.accent, glowing = true, size = 7.dp)
         Text(
-            if (count == 1) "1 sessione attiva" else "$count sessioni attive",
+            if (count == 1) "1 active session" else "$count active sessions",
             Modifier.padding(start = 8.dp),
             color = p.accent,
             style = MaterialTheme.typography.labelMedium,
@@ -210,7 +210,7 @@ private fun SearchField(value: String, onChange: (String) -> Unit, modifier: Mod
         onValueChange = onChange,
         modifier = modifier.fillMaxWidth(),
         singleLine = true,
-        placeholder = { Text("cerca server", color = p.textFaint) },
+        placeholder = { Text("search servers", color = p.textFaint) },
         leadingIcon = { Icon(Icons.Filled.Search, null, tint = p.textFaint) },
         shape = RoundedCornerShape(12.dp),
         textStyle = MaterialTheme.typography.bodyMedium,
@@ -268,25 +268,25 @@ private fun ServerRow(
         }
         AuthTag(server.authMethod, Modifier.padding(start = 8.dp))
         Box {
-            IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "Azioni", tint = p.textFaint) }
+            IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "Actions", tint = p.textFaint) }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 DropdownMenuItem(
-                    text = { Text("Modifica") },
+                    text = { Text("Edit") },
                     leadingIcon = { Icon(Icons.Outlined.Edit, null) },
                     onClick = { menu = false; onEdit() },
                 )
                 DropdownMenuItem(
-                    text = { Text("Dimentica host key") },
+                    text = { Text("Forget host key") },
                     leadingIcon = { Icon(Icons.Outlined.Key, null) },
                     onClick = { menu = false; onForgetHostKey() },
                 )
                 if (server.authMethod == AuthMethod.PASSWORD) DropdownMenuItem(
-                    text = { Text("Dimentica password salvata") },
+                    text = { Text("Forget saved password") },
                     leadingIcon = { Icon(Icons.Outlined.Password, null) },
                     onClick = { menu = false; onForgetPassword() },
                 )
                 DropdownMenuItem(
-                    text = { Text("Elimina", color = p.danger) },
+                    text = { Text("Delete", color = p.danger) },
                     leadingIcon = { Icon(Icons.Outlined.Delete, null, tint = p.danger) },
                     onClick = { menu = false; onDelete() },
                 )
@@ -312,7 +312,7 @@ private fun EmptyState(modifier: Modifier) {
         modifier.fillMaxSize().padding(32.dp),
         verticalArrangement = Arrangement.Center,
     ) {
-        Kicker("Nessun server")
+        Kicker("No servers")
         Spacer(Modifier.height(12.dp))
         Text(
             buildAnnotatedString {
@@ -325,7 +325,7 @@ private fun EmptyState(modifier: Modifier) {
         )
         Spacer(Modifier.height(12.dp))
         Text(
-            "Aggiungi il primo server con il pulsante in basso. Vanno bene anche gli indirizzi Tailscale (100.x.y.z o nome.ts.net).",
+            "Add your first server with the button below. Tailscale addresses work too (100.x.y.z or name.ts.net).",
             style = MaterialTheme.typography.bodyMedium,
             color = p.textMuted,
         )
@@ -334,13 +334,13 @@ private fun EmptyState(modifier: Modifier) {
 
 fun AuthMethod.label(): String = when (this) {
     AuthMethod.PASSWORD -> "Password"
-    AuthMethod.KEY -> "Chiave"
+    AuthMethod.KEY -> "Key"
     AuthMethod.NONE -> "Tailscale SSH"
 }
 
 /** Fits a three-way segmented control. */
 fun AuthMethod.shortLabel(): String = when (this) {
     AuthMethod.PASSWORD -> "Password"
-    AuthMethod.KEY -> "Chiave"
+    AuthMethod.KEY -> "Key"
     AuthMethod.NONE -> "Tailscale"
 }

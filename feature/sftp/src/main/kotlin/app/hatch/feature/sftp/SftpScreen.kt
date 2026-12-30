@@ -114,11 +114,11 @@ fun SftpScreen(viewModel: SftpViewModel, title: String, onBack: () -> Unit) {
                         Text(state.path, style = MaterialTheme.typography.labelSmall, color = Hatch.palette.secondary, maxLines = 1, overflow = TextOverflow.StartEllipsis)
                     }
                 },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Indietro") } },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
                 actions = {
-                    IconButton(onClick = viewModel::up) { Icon(Icons.Filled.ArrowUpward, "Cartella superiore") }
-                    IconButton(onClick = viewModel::refresh) { Icon(Icons.Filled.Refresh, "Aggiorna") }
-                    IconButton(onClick = { newFolder = true }) { Icon(Icons.Filled.CreateNewFolder, "Nuova cartella") }
+                    IconButton(onClick = viewModel::up) { Icon(Icons.Filled.ArrowUpward, "Parent folder") }
+                    IconButton(onClick = viewModel::refresh) { Icon(Icons.Filled.Refresh, "Refresh") }
+                    IconButton(onClick = { newFolder = true }) { Icon(Icons.Filled.CreateNewFolder, "New folder") }
                 },
             )
         },
@@ -129,7 +129,7 @@ fun SftpScreen(viewModel: SftpViewModel, title: String, onBack: () -> Unit) {
                 contentColor = Color.Black,
                 modifier = Modifier.neonGlow(Hatch.palette.glow(0.45f), 16.dp, 16.dp),
             ) {
-                Icon(Icons.Filled.Upload, "Carica file")
+                Icon(Icons.Filled.Upload, "Upload file")
             }
         },
         snackbarHost = { SnackbarHost(snackbar) },
@@ -138,7 +138,7 @@ fun SftpScreen(viewModel: SftpViewModel, title: String, onBack: () -> Unit) {
             if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
             state.transfer?.let { t -> TransferCard(t, Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
             if (state.disconnected) {
-                Text("Sessione non connessa: torna al terminale e riconnettiti.", Modifier.padding(16.dp))
+                Text("Session not connected: go back to the terminal and reconnect.", Modifier.padding(16.dp))
             }
             LazyColumn(contentPadding = PaddingValues(bottom = 96.dp)) {
                 items(state.entries, key = { it.path }) { e ->
@@ -177,41 +177,41 @@ fun SftpScreen(viewModel: SftpViewModel, title: String, onBack: () -> Unit) {
             Column(Modifier.padding(bottom = 32.dp)) {
                 Text(e.name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(16.dp))
                 if (!e.isDirectory) {
-                    SheetAction("Modifica come testo", enabled = e.size <= SftpViewModel.MAX_EDIT_BYTES) {
+                    SheetAction("Edit as text", enabled = e.size <= SftpViewModel.MAX_EDIT_BYTES) {
                         selected = null; viewModel.openEditor(e)
                     }
-                    SheetAction("Scarica sul telefono") {
+                    SheetAction("Download to phone") {
                         selected = null; downloadTarget = e; createDoc.launch(RemotePaths.localName(e.name))
                     }
                 }
-                SheetAction("Rinomina") { selected = null; renaming = e }
-                SheetAction(if (e.isDirectory) "Elimina (solo se vuota)" else "Elimina") { selected = null; deleting = e }
+                SheetAction("Rename") { selected = null; renaming = e }
+                SheetAction(if (e.isDirectory) "Delete (only if empty)" else "Delete") { selected = null; deleting = e }
             }
         }
     }
 
-    if (newFolder) NameDialog("Nuova cartella", "", onDismiss = { newFolder = false }) { viewModel.mkdir(it); newFolder = false }
-    renaming?.let { e -> NameDialog("Rinomina", e.name, onDismiss = { renaming = null }) { viewModel.rename(e, it); renaming = null } }
+    if (newFolder) NameDialog("New folder", "", onDismiss = { newFolder = false }) { viewModel.mkdir(it); newFolder = false }
+    renaming?.let { e -> NameDialog("Rename", e.name, onDismiss = { renaming = null }) { viewModel.rename(e, it); renaming = null } }
     deleting?.let { e ->
         AlertDialog(
             onDismissRequest = { deleting = null },
-            title = { Text("Eliminare ${e.name}?") },
-            text = { Text("L'operazione sul server non è reversibile.") },
-            confirmButton = { TextButton(onClick = { viewModel.delete(e); deleting = null }) { Text("Elimina", color = MaterialTheme.colorScheme.error) } },
-            dismissButton = { TextButton(onClick = { deleting = null }) { Text("Annulla") } },
+            title = { Text("Delete ${e.name}?") },
+            text = { Text("This cannot be undone on the server.") },
+            confirmButton = { TextButton(onClick = { viewModel.delete(e); deleting = null }) { Text("Delete", color = MaterialTheme.colorScheme.error) } },
+            dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancel") } },
         )
     }
     overwrite?.let { (uri, name) ->
         AlertDialog(
             onDismissRequest = { overwrite = null },
-            title = { Text("Sovrascrivere $name?") },
-            text = { Text("Esiste già un file con questo nome nella cartella.") },
+            title = { Text("Overwrite $name?") },
+            text = { Text("A file with this name already exists in the folder.") },
             confirmButton = {
                 TextButton(onClick = { viewModel.upload(uri, context.contentResolver, overwrite = true) {}; overwrite = null }) {
-                    Text("Sovrascrivi", color = MaterialTheme.colorScheme.error)
+                    Text("Overwrite", color = MaterialTheme.colorScheme.error)
                 }
             },
-            dismissButton = { TextButton(onClick = { overwrite = null }) { Text("Annulla") } },
+            dismissButton = { TextButton(onClick = { overwrite = null }) { Text("Cancel") } },
         )
     }
 }
@@ -254,7 +254,7 @@ private fun TransferCard(t: SftpViewModel.Transfer, modifier: Modifier) {
         }
         NeonProgress(t.fraction)
         Text(
-            size(t.done) + (if (t.total > 0) " di " + size(t.total) else "") +
+            size(t.done) + (if (t.total > 0) " of " + size(t.total) else "") +
                 (if (speed > 0) " · " + size(speed) + "/s" else ""),
             style = MaterialTheme.typography.labelSmall,
             color = p.textFaint,
@@ -282,12 +282,12 @@ private fun NameDialog(title: String, initial: String, onDismiss: () -> Unit, on
         text = {
             OutlinedTextField(
                 name, { name = it }, singleLine = true, isError = name.isNotEmpty() && !valid,
-                supportingText = if (name.isNotEmpty() && !valid) ({ Text("Nome non valido (niente / o ..)") }) else null,
+                supportingText = if (name.isNotEmpty() && !valid) ({ Text("Invalid name (no / or ..)") }) else null,
                 keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
             )
         },
         confirmButton = { TextButton(onClick = { onConfirm(name) }, enabled = valid) { Text("OK") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Annulla") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
 }
 
@@ -302,9 +302,9 @@ private fun EditorScreen(viewModel: SftpViewModel, ed: SftpViewModel.Editor, con
         topBar = {
             TopAppBar(
                 title = { Text((if (ed.dirty) "● " else "") + ed.entry.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                navigationIcon = { IconButton(onClick = close) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Chiudi") } },
+                navigationIcon = { IconButton(onClick = close) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Close") } },
                 actions = {
-                    IconButton(onClick = { viewModel.save() }, enabled = ed.dirty && !ed.saving) { Icon(Icons.Filled.Save, "Salva") }
+                    IconButton(onClick = { viewModel.save() }, enabled = ed.dirty && !ed.saving) { Icon(Icons.Filled.Save, "Save") }
                 },
             )
         },
@@ -320,16 +320,16 @@ private fun EditorScreen(viewModel: SftpViewModel, ed: SftpViewModel.Editor, con
 
     if (confirmClose) AlertDialog(
         onDismissRequest = { confirmClose = false },
-        title = { Text("Modifiche non salvate") },
-        text = { Text("Chiudere senza salvare?") },
-        confirmButton = { TextButton(onClick = { confirmClose = false; viewModel.closeEditor() }) { Text("Scarta") } },
-        dismissButton = { TextButton(onClick = { confirmClose = false }) { Text("Annulla") } },
+        title = { Text("Unsaved changes") },
+        text = { Text("Close without saving?") },
+        confirmButton = { TextButton(onClick = { confirmClose = false; viewModel.closeEditor() }) { Text("Discard") } },
+        dismissButton = { TextButton(onClick = { confirmClose = false }) { Text("Cancel") } },
     )
     if (conflict) AlertDialog(
         onDismissRequest = viewModel::dismissConflict,
-        title = { Text("File modificato sul server") },
-        text = { Text("Qualcuno ha cambiato il file dopo che l'hai aperto. Salvando sovrascriverai quelle modifiche.") },
-        confirmButton = { TextButton(onClick = { viewModel.save(force = true) }) { Text("Sovrascrivi", color = MaterialTheme.colorScheme.error) } },
-        dismissButton = { TextButton(onClick = viewModel::dismissConflict) { Text("Annulla") } },
+        title = { Text("File changed on the server") },
+        text = { Text("The file was changed after you opened it. Saving will overwrite those changes.") },
+        confirmButton = { TextButton(onClick = { viewModel.save(force = true) }) { Text("Overwrite", color = MaterialTheme.colorScheme.error) } },
+        dismissButton = { TextButton(onClick = viewModel::dismissConflict) { Text("Cancel") } },
     )
 }

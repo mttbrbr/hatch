@@ -46,7 +46,7 @@ class KeysViewModel(
 
     fun generate(name: String, comment: String, auth: Authorizer) = viewModelScope.launch {
         val material = withContext(Dispatchers.Default) { SshKeys.generateEd25519(comment) }
-        store(material, name, auth, "Chiave generata")
+        store(material, name, auth, "Key generated")
     }
 
     fun import(name: String, text: String, passphrase: CharArray?, auth: Authorizer) = viewModelScope.launch {
@@ -57,7 +57,7 @@ class KeysViewModel(
             ImportResult.WrongPassphrase -> importUi.value = ImportUi.WrongPassphrase
             is ImportResult.Rejected -> importUi.value = ImportUi.Error(r.reason)
             is ImportResult.Success -> {
-                if (store(r.key, name, auth, "Chiave importata")) importUi.value = ImportUi.Done
+                if (store(r.key, name, auth, "Key imported")) importUi.value = ImportUi.Done
             }
         }
     }
@@ -72,10 +72,10 @@ class KeysViewModel(
         val alias = KeystoreVault.keyAlias(id)
         try {
             val cipher = runCatching { vault.encryptCipher(alias) }.getOrElse {
-                message.value = "Impossibile creare la chiave sicura: configura un'impronta digitale"
+                message.value = "Could not create the secure key: set up a fingerprint"
                 return false
             }
-            when (val r = auth.authorize("Proteggi la chiave", "Conferma con l'impronta per salvare \"$name\"", cipher)) {
+            when (val r = auth.authorize("Protect the key", "Confirm with your fingerprint to save \"$name\"", cipher)) {
                 is BiometricResult.Success -> {
                     val sealed = vault.seal(r.cipher, material.privatePkcs8, StoredKey.aadFor(id))
                     secrets.saveKey(
@@ -107,6 +107,6 @@ class KeysViewModel(
     fun delete(key: StoredKey) = viewModelScope.launch {
         secrets.deleteKey(key.id)
         vault.delete(KeystoreVault.keyAlias(key.id))
-        message.value = "Chiave eliminata"
+        message.value = "Key deleted"
     }
 }

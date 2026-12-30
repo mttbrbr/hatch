@@ -58,13 +58,13 @@ object SshConnector {
     internal fun mapError(e: Throwable): TransportError {
         val root = generateSequence(e) { it.cause }.last()
         return when {
-            root is UnknownHostException -> TransportError(TransportError.Kind.UNREACHABLE, "Host sconosciuto: ${root.message}", e)
+            root is UnknownHostException -> TransportError(TransportError.Kind.UNREACHABLE, "Unknown host: ${root.message}", e)
             root is ConnectException || root is NoRouteToHostException ->
-                TransportError(TransportError.Kind.UNREACHABLE, "Server non raggiungibile (${root.message}). Tailscale è attivo?", e)
-            root is SocketTimeoutException -> TransportError(TransportError.Kind.TIMEOUT, "Timeout di connessione", e)
-            e is TransportException -> TransportError(TransportError.Kind.PROTOCOL, "Errore SSH: ${e.message}", e)
-            e is IOException -> TransportError(TransportError.Kind.UNREACHABLE, "Errore di rete: ${e.message}", e)
-            else -> TransportError(TransportError.Kind.PROTOCOL, "Errore: ${e.message}", e)
+                TransportError(TransportError.Kind.UNREACHABLE, "Server unreachable (${root.message}). Is Tailscale on?", e)
+            root is SocketTimeoutException -> TransportError(TransportError.Kind.TIMEOUT, "Connection timed out", e)
+            e is TransportException -> TransportError(TransportError.Kind.PROTOCOL, "SSH error: ${e.message}", e)
+            e is IOException -> TransportError(TransportError.Kind.UNREACHABLE, "Network error: ${e.message}", e)
+            else -> TransportError(TransportError.Kind.PROTOCOL, "Error: ${e.message}", e)
         }
     }
 

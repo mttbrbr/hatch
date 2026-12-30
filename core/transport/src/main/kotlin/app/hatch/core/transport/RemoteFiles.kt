@@ -32,7 +32,7 @@ object RemotePaths {
             name.none { it == '/' || it == '\u0000' || it.code < 32 }
 
     fun join(dir: String, name: String): String {
-        require(isValidName(name)) { "Nome non valido" }
+        require(isValidName(name)) { "Invalid name" }
         return if (dir.endsWith("/")) dir + name else "$dir/$name"
     }
 
@@ -72,7 +72,7 @@ class RemoteFiles internal constructor(private val sftp: SFTPClient) : Closeable
     suspend fun readAll(path: String, maxBytes: Long): ByteArray = io {
         sftp.open(path, EnumSet.of(OpenMode.READ)).use { f ->
             val size = f.length()
-            if (size > maxBytes) throw TransportError(TransportError.Kind.PROTOCOL, "File troppo grande ($size byte)")
+            if (size > maxBytes) throw TransportError(TransportError.Kind.PROTOCOL, "File too large ($size bytes)")
             val buf = ByteArray(size.toInt())
             var off = 0
             while (off < buf.size) {
@@ -158,10 +158,10 @@ class RemoteFiles internal constructor(private val sftp: SFTPClient) : Closeable
     private fun sftpMessage(e: Exception): String {
         val m = e.message.orEmpty()
         return when {
-            "No such file" in m -> "File o cartella inesistente"
-            "Permission denied" in m -> "Permesso negato"
-            "Failure" in m -> "Operazione non riuscita (la cartella è vuota? il file esiste già?)"
-            else -> "Errore SFTP: $m"
+            "No such file" in m -> "No such file or folder"
+            "Permission denied" in m -> "Permission denied"
+            "Failure" in m -> "Operation failed (is the folder empty? does the file already exist?)"
+            else -> "SFTP error: $m"
         }
     }
 

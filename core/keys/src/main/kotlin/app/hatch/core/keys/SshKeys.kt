@@ -57,7 +57,7 @@ object SshKeys {
     fun import(text: String, passphrase: CharArray?, comment: String = ""): ImportResult {
         val trimmed = text.trim()
         if (!trimmed.contains("PRIVATE KEY") && !trimmed.startsWith("PuTTY-User-Key-File")) {
-            return ImportResult.Rejected("Non sembra una chiave privata")
+            return ImportResult.Rejected("This does not look like a private key")
         }
         val finder = RecordingFinder(passphrase)
         val kp = try {
@@ -67,12 +67,12 @@ object SshKeys {
             return when {
                 finder.asked && passphrase == null -> ImportResult.NeedsPassphrase
                 finder.asked -> ImportResult.WrongPassphrase
-                else -> ImportResult.Rejected("Formato non supportato")
+                else -> ImportResult.Rejected("Unsupported format")
             }
         }
         // Some formats yield garbage instead of failing on a wrong passphrase.
         if (kp.private == null || kp.public == null) {
-            return if (finder.asked) ImportResult.WrongPassphrase else ImportResult.Rejected("Chiave incompleta")
+            return if (finder.asked) ImportResult.WrongPassphrase else ImportResult.Rejected("Incomplete key")
         }
         val type = runCatching { KeyType.fromKey(kp.public).toString() }.getOrNull()
         reject(type, kp.public)?.let { return ImportResult.Rejected(it) }
@@ -107,12 +107,12 @@ object SshKeys {
     }
 
     private fun reject(type: String?, public: PublicKey): String? = when {
-        type == null -> "Tipo di chiave sconosciuto"
-        type.startsWith("sk-") -> "Le chiavi FIDO/security key non sono supportate"
-        type == "ssh-dss" -> "Le chiavi DSA sono insicure e non sono supportate"
+        type == null -> "Unknown key type"
+        type.startsWith("sk-") -> "FIDO/security keys are not supported"
+        type == "ssh-dss" -> "DSA keys are insecure and not supported"
         type == "ssh-rsa" && (public as? RSAPublicKey)?.modulus?.bitLength()?.let { it < MIN_RSA_BITS } == true ->
-            "Chiave RSA troppo corta (minimo $MIN_RSA_BITS bit)"
-        type !in SUPPORTED -> "Tipo di chiave non supportato: $type"
+            "RSA key too short (minimum $MIN_RSA_BITS bits)"
+        type !in SUPPORTED -> "Unsupported key type: $type"
         else -> null
     }
 

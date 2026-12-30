@@ -80,7 +80,7 @@ class SftpViewModel(private val open: suspend () -> RemoteFiles?) : ViewModel() 
         }
     }
 
-    fun navigate(path: String) = run("Apertura") { f ->
+    fun navigate(path: String) = run("Open") { f ->
         val list = f.list(path)
         _state.update { it.copy(path = path, entries = list, error = null) }
     }
@@ -89,22 +89,22 @@ class SftpViewModel(private val open: suspend () -> RemoteFiles?) : ViewModel() 
     fun up() = navigate(RemotePaths.parent(state.value.path))
     fun consumeMessage() = _state.update { it.copy(message = null) }
 
-    fun mkdir(name: String) = run("Creazione") { f ->
+    fun mkdir(name: String) = run("Create") { f ->
         f.mkdir(RemotePaths.join(state.value.path, name))
         reload(f)
     }
 
-    fun rename(entry: RemoteEntry, newName: String) = run("Rinomina") { f ->
+    fun rename(entry: RemoteEntry, newName: String) = run("Rename") { f ->
         val target = RemotePaths.join(RemotePaths.parent(entry.path), newName)
-        if (f.stat(target) != null) error("Esiste già un elemento con questo nome")
+        if (f.stat(target) != null) error("An item with this name already exists")
         f.rename(entry.path, target)
         reload(f)
     }
 
-    fun delete(entry: RemoteEntry) = run("Eliminazione") { f ->
+    fun delete(entry: RemoteEntry) = run("Delete") { f ->
         f.delete(entry)
         reload(f)
-        _state.update { it.copy(message = "Eliminato ${entry.name}") }
+        _state.update { it.copy(message = "Deleted ${entry.name}") }
     }
 
     fun download(entry: RemoteEntry, target: Uri, resolver: ContentResolver) = run(null) { f ->
@@ -112,9 +112,9 @@ class SftpViewModel(private val open: suspend () -> RemoteFiles?) : ViewModel() 
             val started = SystemClock.elapsedRealtime()
             resolver.openOutputStream(target, "wt")?.use { out ->
                 f.download(entry.path, out) { n -> progress(entry.name, n, entry.size, false, started) }
-            } ?: error("Impossibile scrivere il file locale")
+            } ?: error("Could not write the local file")
         }
-        _state.update { it.copy(transfer = null, message = "Scaricato ${entry.name}") }
+        _state.update { it.copy(transfer = null, message = "Downloaded ${entry.name}") }
     }
 
     /** Uploads into the current directory; [overwrite] must be true to replace an existing file. */
@@ -130,15 +130,15 @@ class SftpViewModel(private val open: suspend () -> RemoteFiles?) : ViewModel() 
             val started = SystemClock.elapsedRealtime()
             resolver.openInputStream(source)?.use { input ->
                 f.upload(input, target) { n -> progress(safe, n, size, true, started) }
-            } ?: error("Impossibile leggere il file")
+            } ?: error("Could not read the file")
         }
-        _state.update { it.copy(transfer = null, message = "Caricato $safe") }
+        _state.update { it.copy(transfer = null, message = "Uploaded $safe") }
         reload(f)
     }
 
-    fun openEditor(entry: RemoteEntry) = run("Apertura") { f ->
+    fun openEditor(entry: RemoteEntry) = run("Open") { f ->
         val bytes = f.readAll(entry.path, MAX_EDIT_BYTES)
-        val text = decodeUtf8Text(bytes) ?: error("Il file non è testo UTF-8: non modificabile qui")
+        val text = decodeUtf8Text(bytes) ?: error("The file is not UTF-8 text: it cannot be edited here")
         val st = f.stat(entry.path)
         _state.update {
             it.copy(editor = Editor(entry, text, text, st?.mtime ?: entry.mtime, st?.size ?: entry.size))
@@ -165,7 +165,7 @@ class SftpViewModel(private val open: suspend () -> RemoteFiles?) : ViewModel() 
             val st = f.stat(ed.entry.path)
             _state.update { s ->
                 s.copy(
-                    message = "Salvato",
+                    message = "Saved",
                     editor = s.editor?.copy(
                         original = ed.text, saving = false,
                         loadedMtime = st?.mtime ?: 0, loadedSize = st?.size ?: bytes.size.toLong(),
@@ -190,7 +190,7 @@ class SftpViewModel(private val open: suspend () -> RemoteFiles?) : ViewModel() 
             try {
                 block(f)
             } catch (e: Exception) {
-                val msg = e.message ?: "Errore"
+                val msg = e.message ?: "Error"
                 _state.update { s -> s.copy(message = msg, transfer = null, editor = s.editor?.copy(saving = false)) }
             } finally {
                 _state.update { it.copy(loading = false) }

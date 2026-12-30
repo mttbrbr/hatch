@@ -109,8 +109,8 @@ fun KeysScreen(viewModel: KeysViewModel, onBack: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Chiavi SSH") },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Indietro") } },
+                title = { Text("SSH keys") },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
             )
         },
         snackbarHost = { SnackbarHost(snackbar) },
@@ -126,8 +126,8 @@ fun KeysScreen(viewModel: KeysViewModel, onBack: () -> Unit) {
                         text = { Text("chiave", fontWeight = FontWeight.Bold) },
                     )
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        DropdownMenuItem(text = { Text("Genera ed25519") }, onClick = { menu = false; showGenerate = true })
-                        DropdownMenuItem(text = { Text("Importa chiave esistente") }, onClick = { menu = false; showImport = true })
+                        DropdownMenuItem(text = { Text("Generate ed25519") }, onClick = { menu = false; showGenerate = true })
+                        DropdownMenuItem(text = { Text("Import existing key") }, onClick = { menu = false; showImport = true })
                     }
                 }
             }
@@ -142,8 +142,8 @@ fun KeysScreen(viewModel: KeysViewModel, onBack: () -> Unit) {
                     Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Icon(Icons.Filled.Warning, null)
                         Text(
-                            "Le chiavi sono protette dall'impronta digitale. Registra un'impronta nelle impostazioni " +
-                                "di Android (sicurezza) per poter generare o importare chiavi."
+                            "Keys are protected by your fingerprint. Enroll a fingerprint in the Android " +
+                                "security settings to generate or import keys."
                         )
                     }
                 }
@@ -185,13 +185,13 @@ private fun VaultCard(modifier: Modifier) {
                 contentAlignment = Alignment.Center,
             ) { Icon(Icons.Filled.Fingerprint, null, tint = p.accent) }
             Column(Modifier.padding(start = 14.dp)) {
-                Text("Cifrate nel chip sicuro del telefono.", style = MaterialTheme.typography.bodySmall, color = p.text)
-                Text("Impronta richiesta a ogni uso.", style = MaterialTheme.typography.bodySmall, color = p.accent)
+                Text("Encrypted in the phone's secure chip.", style = MaterialTheme.typography.bodySmall, color = p.text)
+                Text("Fingerprint required for every use.", style = MaterialTheme.typography.bodySmall, color = p.accent)
             }
         }
         Text(
-            "Non possono essere esportate: si condivide solo la chiave pubblica. " +
-                "Se registri una nuova impronta, le chiavi esistenti diventano inutilizzabili (protezione voluta).",
+            "They cannot be exported: only the public key is shared. " +
+                "If you enroll a new fingerprint, existing keys become unusable (this is intentional).",
             style = MaterialTheme.typography.labelSmall,
             color = p.textMuted,
         )
@@ -220,7 +220,7 @@ private fun KeyCard(k: StoredKey, modifier: Modifier, onClick: () -> Unit) {
         }
         FingerprintChunks(k.fingerprint)
         Text(
-            "creata " + DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(k.createdAt)),
+            "created " + DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(k.createdAt)),
             style = MaterialTheme.typography.labelSmall,
             color = p.textFaint,
         )
@@ -232,12 +232,12 @@ private fun GenerateDialog(onDismiss: () -> Unit, onGenerate: (String) -> Unit) 
     var name by remember { mutableStateOf(Build.MODEL.replace(' ', '-').lowercase()) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Nuova chiave ed25519") },
+        title = { Text("New ed25519 key") },
         text = {
-            OutlinedTextField(name, { name = it.take(40) }, label = { Text("Nome") }, singleLine = true)
+            OutlinedTextField(name, { name = it.take(40) }, label = { Text("Name") }, singleLine = true)
         },
-        confirmButton = { TextButton(onClick = { onGenerate(name.trim()) }, enabled = name.isNotBlank()) { Text("Genera") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Annulla") } },
+        confirmButton = { TextButton(onClick = { onGenerate(name.trim()) }, enabled = name.isNotBlank()) { Text("Generate") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
 }
 
@@ -272,32 +272,32 @@ private fun ImportDialog(viewModel: KeysViewModel, onDismiss: () -> Unit, onImpo
     val needsPass = ui == KeysViewModel.ImportUi.NeedsPassphrase || ui == KeysViewModel.ImportUi.WrongPassphrase
     AlertDialog(
         onDismissRequest = {},
-        title = { Text("Importa chiave") },
+        title = { Text("Import key") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(name, { name = it.take(40) }, label = { Text("Nome") }, singleLine = true)
+                OutlinedTextField(name, { name = it.take(40) }, label = { Text("Name") }, singleLine = true)
                 OutlinedTextField(
                     value = text,
                     onValueChange = { text = it; viewModel.resetImport() },
-                    label = { Text("Chiave privata") },
+                    label = { Text("Private key") },
                     placeholder = { Text("-----BEGIN OPENSSH PRIVATE KEY-----") },
                     textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace, fontSize = 9.sp),
                     keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Password),
                     modifier = Modifier.fillMaxWidth().heightIn(min = 96.dp, max = 180.dp),
                 )
-                OutlinedButton(onClick = { picker.launch(arrayOf("*/*")) }) { Text("Scegli file…") }
+                OutlinedButton(onClick = { picker.launch(arrayOf("*/*")) }) { Text("Choose file…") }
                 if (fileNote) Text(
-                    "Dopo l'importazione elimina il file dal telefono: la copia in Hatch è cifrata, il file no.",
+                    "After importing, delete the file from the phone: the copy in Hatch is encrypted, the file is not.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
                 )
                 if (needsPass) OutlinedTextField(
                     value = pass,
                     onValueChange = { pass = it },
-                    label = { Text("Passphrase della chiave") },
+                    label = { Text("Key passphrase") },
                     singleLine = true,
                     isError = ui == KeysViewModel.ImportUi.WrongPassphrase,
-                    supportingText = if (ui == KeysViewModel.ImportUi.WrongPassphrase) ({ Text("Passphrase errata") }) else null,
+                    supportingText = if (ui == KeysViewModel.ImportUi.WrongPassphrase) ({ Text("Wrong passphrase") }) else null,
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                 )
@@ -308,9 +308,9 @@ private fun ImportDialog(viewModel: KeysViewModel, onDismiss: () -> Unit, onImpo
             TextButton(
                 onClick = { onImport(name.trim(), text, if (needsPass) pass.toCharArray() else null); pass = "" },
                 enabled = name.isNotBlank() && text.isNotBlank(),
-            ) { Text("Importa") }
+            ) { Text("Import") }
         },
-        dismissButton = { TextButton(onClick = { text = ""; pass = ""; onDismiss() }) { Text("Annulla") } },
+        dismissButton = { TextButton(onClick = { text = ""; pass = ""; onDismiss() }) { Text("Cancel") } },
     )
 }
 
@@ -336,27 +336,27 @@ private fun KeyDetails(key: StoredKey, viewModel: KeysViewModel, onDismiss: () -
             Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.verticalScroll(rememberScrollState())) {
                 RandomArtView(key.publicBlob, Modifier.align(Alignment.CenterHorizontally))
                 FingerprintChunks(key.fingerprint)
-                Kicker("Chiave pubblica", Modifier.padding(top = 6.dp))
+                Kicker("Public key", Modifier.padding(top = 6.dp))
                 SelectionContainer { Text(line, fontFamily = FontFamily.Monospace, fontSize = 10.sp) }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { copy(context, line) }) { Text("Copia") }
-                    OutlinedButton(onClick = { copy(context, install) }) { Text("Copia comando") }
+                    OutlinedButton(onClick = { copy(context, line) }) { Text("Copy") }
+                    OutlinedButton(onClick = { copy(context, install) }) { Text("Copy command") }
                 }
                 OutlinedButton(onClick = {
                     val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, line)
-                    context.startActivity(Intent.createChooser(send, "Condividi chiave pubblica"))
-                }) { Text("Condividi chiave pubblica") }
+                    context.startActivity(Intent.createChooser(send, "Share public key"))
+                }) { Text("Share public key") }
                 Text(
-                    "\"Copia comando\" copia il comando da incollare sul server per autorizzare questa chiave.",
+                    "\"Copy command\" copies the command to paste on the server to authorize this key.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Chiudi") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
         dismissButton = {
             TextButton(onClick = { scope.launch { confirmDelete = viewModel.serversUsing(key.id) } }) {
-                Text("Elimina", color = MaterialTheme.colorScheme.error)
+                Text("Delete", color = MaterialTheme.colorScheme.error)
             }
         },
     )
@@ -364,24 +364,24 @@ private fun KeyDetails(key: StoredKey, viewModel: KeysViewModel, onDismiss: () -
     confirmDelete?.let { users ->
         AlertDialog(
             onDismissRequest = { confirmDelete = null },
-            title = { Text("Eliminare ${key.name}?") },
+            title = { Text("Delete ${key.name}?") },
             text = {
                 Text(
-                    "La chiave privata verrà distrutta e non sarà recuperabile." +
-                        if (users.isNotEmpty()) "\n\nUsata da: ${users.joinToString()}. Questi server non potranno più collegarsi con questa chiave." else ""
+                    "The private key will be destroyed and cannot be recovered." +
+                        if (users.isNotEmpty()) "\n\nUsed by: ${users.joinToString()}. You will no longer be able to connect to these servers with this key." else ""
                 )
             },
             confirmButton = {
                 TextButton(onClick = { viewModel.delete(key); confirmDelete = null; onDismiss() }) {
-                    Text("Elimina", color = MaterialTheme.colorScheme.error)
+                    Text("Delete", color = MaterialTheme.colorScheme.error)
                 }
             },
-            dismissButton = { TextButton(onClick = { confirmDelete = null }) { Text("Annulla") } },
+            dismissButton = { TextButton(onClick = { confirmDelete = null }) { Text("Cancel") } },
         )
     }
 }
 
 private fun copy(context: Context, text: String) {
     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-    cm.setPrimaryClip(ClipData.newPlainText("Chiave pubblica", text))
+    cm.setPrimaryClip(ClipData.newPlainText("Public key", text))
 }

@@ -113,7 +113,7 @@ private fun HatchNavHost(container: AppContainer) {
             val vm: SftpViewModel = viewModel(factory = viewModelFactory {
                 initializer { SftpViewModel(open = { container.sessions.existing(id)?.openFiles() }) }
             })
-            SftpScreen(vm, title = container.sessions.existing(id)?.server?.displayName ?: "File", onBack = { nav.popBackStack() })
+            SftpScreen(vm, title = container.sessions.existing(id)?.server?.displayName ?: "Files", onBack = { nav.popBackStack() })
         }
         composable(Routes.SESSION, arguments = listOf(navArgument("id") { type = NavType.LongType })) { entry ->
             val id = entry.arguments!!.getLong("id")

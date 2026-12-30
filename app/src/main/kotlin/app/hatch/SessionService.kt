@@ -59,7 +59,7 @@ class SessionService : Service() {
     private fun buildNotification(servers: List<Server>): Notification {
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(
-            NotificationChannel(CHANNEL, "Sessioni attive", NotificationManager.IMPORTANCE_LOW).apply {
+            NotificationChannel(CHANNEL, "Active sessions", NotificationManager.IMPORTANCE_LOW).apply {
                 setShowBadge(false)
             }
         )
@@ -73,7 +73,7 @@ class SessionService : Service() {
             Intent(this, SessionService::class.java).setAction(ACTION_DISCONNECT_ALL),
             PendingIntent.FLAG_IMMUTABLE,
         )
-        val title = if (servers.size == 1) "Connesso a ${servers[0].displayName}" else "${servers.size} sessioni SSH attive"
+        val title = if (servers.size == 1) "Connected to ${servers[0].displayName}" else "${servers.size} active SSH sessions"
         return NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
@@ -82,7 +82,7 @@ class SessionService : Service() {
             .setOngoing(true)
             .setSilent(true)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-            .addAction(0, "Disconnetti", disconnect)
+            .addAction(0, "Disconnect", disconnect)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .build()
     }

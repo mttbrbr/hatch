@@ -75,7 +75,7 @@ class SshConnection internal constructor(private val client: SSHClient) : Closea
         try {
             client.auth(username, methods)
         } catch (e: UserAuthException) {
-            throw TransportError(TransportError.Kind.AUTH_FAILED, "Autenticazione rifiutata", e)
+            throw TransportError(TransportError.Kind.AUTH_FAILED, "Authentication refused", e)
         } catch (e: Exception) {
             throw SshConnector.mapError(e)
         } finally {

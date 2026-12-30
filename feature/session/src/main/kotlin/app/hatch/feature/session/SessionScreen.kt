@@ -122,10 +122,10 @@ fun SessionScreen(
                 },
                 actions = {
                     if (live) {
-                        IconButton(onClick = { showSnippets = true }) { Icon(Icons.Filled.Bolt, "Snippet", tint = p.accent) }
-                        IconButton(onClick = onOpenFiles) { Icon(Icons.Filled.Folder, "File (SFTP)", tint = p.textMuted) }
+                        IconButton(onClick = { showSnippets = true }) { Icon(Icons.Filled.Bolt, "Snippets", tint = p.accent) }
+                        IconButton(onClick = onOpenFiles) { Icon(Icons.Filled.Folder, "Files (SFTP)", tint = p.textMuted) }
                     }
-                    IconButton(onClick = exit) { Icon(Icons.Filled.Close, "Disconnetti", tint = p.textMuted) }
+                    IconButton(onClick = exit) { Icon(Icons.Filled.Close, "Disconnect", tint = p.textMuted) }
                 },
             )
         },
@@ -137,12 +137,12 @@ fun SessionScreen(
                     SessionState.Connecting, SessionState.Authenticating ->
                         CircularProgressIndicator(Modifier.align(Alignment.Center))
                     is SessionState.Failed -> Message(s.message, Modifier.align(Alignment.Center)) {
-                        GhostButton("Chiudi", exit)
-                        GlowButton("Riprova", { controller.retry() })
+                        GhostButton("Close", exit)
+                        GlowButton("Retry", { controller.retry() })
                     }
                     is SessionState.Closed -> Message(s.message, Modifier.align(Alignment.BottomCenter)) {
-                        GhostButton("Esci", onExit)
-                        GlowButton("Riconnetti", { controller.retry() })
+                        GhostButton("Exit", onExit)
+                        GlowButton("Reconnect", { controller.retry() })
                     }
                     else -> Unit
                 }
@@ -178,16 +178,16 @@ fun SessionScreen(
 }
 
 private fun statusLabel(s: SessionState) = when (s) {
-    SessionState.Connecting -> "Connessione…"
-    is SessionState.HostKeyUnknown -> "Verifica host key"
-    is SessionState.HostKeyChanged -> "Host key cambiata: bloccato"
-    is SessionState.NeedPassword -> "Password richiesta"
-    is SessionState.NeedBiometric -> "Sblocco con impronta"
-    SessionState.Authenticating -> "Autenticazione…"
-    is SessionState.AwaitingApproval -> "In attesa di approvazione Tailscale"
-    SessionState.Connected -> "Connesso"
-    is SessionState.Failed -> "Errore"
-    is SessionState.Closed -> "Disconnesso"
+    SessionState.Connecting -> "Connecting…"
+    is SessionState.HostKeyUnknown -> "Verify host key"
+    is SessionState.HostKeyChanged -> "Host key changed: blocked"
+    is SessionState.NeedPassword -> "Password required"
+    is SessionState.NeedBiometric -> "Fingerprint unlock"
+    SessionState.Authenticating -> "Authenticating…"
+    is SessionState.AwaitingApproval -> "Waiting for Tailscale approval"
+    SessionState.Connected -> "Connected"
+    is SessionState.Failed -> "Error"
+    is SessionState.Closed -> "Disconnected"
 }
 
 @Composable
@@ -239,21 +239,21 @@ private fun HostKeyUnknownDialog(key: PresentedHostKey, onTrust: () -> Unit, onC
     val p = Hatch.palette
     NeonDialog(
         icon = Icons.Filled.VerifiedUser,
-        kicker = "Prima connessione",
+        kicker = "First connection",
         title = "${key.host}:${key.port}",
         buttons = {
-            GhostButton("Annulla", onCancel, Modifier.weight(1f))
-            GlowButton("Fidati e connetti", onTrust, Modifier.weight(1.4f))
+            GhostButton("Cancel", onCancel, Modifier.weight(1f))
+            GlowButton("Trust and connect", onTrust, Modifier.weight(1.4f))
         },
     ) {
         Text(
-            "Non ti sei mai collegato a questo server. Confronta impronta e disegno con quelli del server prima di fidarti.",
+            "You have never connected to this server. Compare the fingerprint and picture with the server's before trusting it.",
             style = MaterialTheme.typography.bodyMedium,
             color = p.textMuted,
         )
         KeyPicture(key.keyType, key.blob, key.fingerprint)
         Text(
-            "Sul server: ssh-keygen -lvf /etc/ssh/ssh_host_ed25519_key.pub",
+            "On the server: ssh-keygen -lvf /etc/ssh/ssh_host_ed25519_key.pub",
             fontFamily = HatchFonts.mono,
             fontSize = 11.sp,
             color = p.textFaint,
@@ -266,23 +266,23 @@ private fun HostKeyChangedDialog(key: PresentedHostKey, known: List<KnownHostKey
     val p = Hatch.palette
     NeonDialog(
         icon = Icons.Filled.GppBad,
-        kicker = "Connessione bloccata",
-        title = "La chiave del server è cambiata",
+        kicker = "Connection blocked",
+        title = "The server key has changed",
         tone = p.danger,
-        buttons = { GhostButton("Chiudi", onClose, Modifier.weight(1f)) },
+        buttons = { GhostButton("Close", onClose, Modifier.weight(1f)) },
     ) {
         Text(
-            "${key.host}:${key.port} si è presentato con una chiave diversa da quella salvata. " +
-                "Potrebbe esserci qualcuno in mezzo che intercetta la connessione.",
+            "${key.host}:${key.port} presented a different key from the saved one. " +
+                "Someone may be intercepting the connection.",
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.Medium,
             color = p.text,
         )
-        KeyPicture("Ricevuta · ${key.keyType}", key.blob, key.fingerprint, alarm = true)
-        known.forEach { KeyPicture("Salvata · ${it.keyType}", it.blob, it.fingerprint) }
+        KeyPicture("Received · ${key.keyType}", key.blob, key.fingerprint, alarm = true)
+        known.forEach { KeyPicture("Saved · ${it.keyType}", it.blob, it.fingerprint) }
         Text(
-            "Se hai reinstallato il server o rigenerato le chiavi, verifica la nuova impronta sul server " +
-                "e poi usa «Dimentica host key» dal menu del server.",
+            "If you reinstalled the server or regenerated its keys, verify the new fingerprint on the server " +
+                "and then use “Forget host key” in the server menu.",
             style = MaterialTheme.typography.bodySmall,
             color = p.textMuted,
         )
@@ -301,11 +301,11 @@ private fun ApprovalDialog(url: String, onCancel: () -> Unit) {
     NeonDialog(
         icon = Icons.Filled.OpenInBrowser,
         kicker = "Tailscale SSH",
-        title = "Approva l'accesso",
+        title = "Approve access",
         tone = p.secondary,
         buttons = {
-            GhostButton("Annulla", onCancel, Modifier.weight(1f))
-            GlowButton(if (opened) "Riapri link" else "Apri nel browser", {
+            GhostButton("Cancel", onCancel, Modifier.weight(1f))
+            GlowButton(if (opened) "Reopen link" else "Open in browser", {
                 opened = true
                 runCatching {
                     context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -314,8 +314,8 @@ private fun ApprovalDialog(url: String, onCancel: () -> Unit) {
         },
     ) {
         Text(
-            "Il server chiede di confermare la tua identità Tailscale. Accedi nel browser: " +
-                "Hatch resta in attesa e si collega da solo appena approvi.",
+            "The server asks you to confirm your Tailscale identity. Sign in with the browser: " +
+                "Hatch waits and connects by itself as soon as you approve.",
             style = MaterialTheme.typography.bodyMedium,
             color = p.textMuted,
         )
@@ -332,7 +332,7 @@ private fun ApprovalDialog(url: String, onCancel: () -> Unit) {
         }
         if (opened) Row(verticalAlignment = Alignment.CenterVertically) {
             CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = p.secondary)
-            Text("In attesa dell'approvazione…", Modifier.padding(start = 10.dp), style = MaterialTheme.typography.labelMedium, color = p.textMuted)
+            Text("Waiting for approval…", Modifier.padding(start = 10.dp), style = MaterialTheme.typography.labelMedium, color = p.textMuted)
         }
     }
 }
@@ -368,7 +368,7 @@ private fun PasswordDialog(
                     onValueChange = { pw = it },
                     singleLine = true,
                     isError = retry,
-                    supportingText = if (retry) ({ Text("Password errata, riprova") }) else null,
+                    supportingText = if (retry) ({ Text("Wrong password, try again") }) else null,
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Go),
                     keyboardActions = KeyboardActions(onGo = { submit() }),
@@ -377,11 +377,11 @@ private fun PasswordDialog(
                 note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
                 if (canRemember) Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = rememberIt, onCheckedChange = { rememberIt = it })
-                    Text("Ricorda, protetta dall'impronta", style = MaterialTheme.typography.bodyMedium)
+                    Text("Remember, protected by fingerprint", style = MaterialTheme.typography.bodyMedium)
                 }
             }
         },
-        confirmButton = { TextButton(onClick = submit, enabled = pw.isNotEmpty()) { Text("Connetti") } },
-        dismissButton = { TextButton(onClick = { pw = ""; onCancel() }) { Text("Annulla") } },
+        confirmButton = { TextButton(onClick = submit, enabled = pw.isNotEmpty()) { Text("Connect") } },
+        dismissButton = { TextButton(onClick = { pw = ""; onCancel() }) { Text("Cancel") } },
     )
 }

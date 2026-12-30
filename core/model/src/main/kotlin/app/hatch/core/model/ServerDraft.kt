@@ -13,11 +13,11 @@ data class ServerDraft(
     enum class Field { HOST, PORT, USERNAME, KEY }
 
     fun errors(): Map<Field, String> = buildMap {
-        if (!HostValidator.isValidHost(host.trim())) put(Field.HOST, "Host non valido")
+        if (!HostValidator.isValidHost(host.trim())) put(Field.HOST, "Invalid host")
         val p = port.trim().toIntOrNull()
-        if (p == null || p !in 1..65535) put(Field.PORT, "Porta tra 1 e 65535")
-        if (!HostValidator.isValidUsername(username.trim())) put(Field.USERNAME, "Utente non valido")
-        if (authMethod == AuthMethod.KEY && keyId == null) put(Field.KEY, "Scegli una chiave")
+        if (p == null || p !in 1..65535) put(Field.PORT, "Port must be 1 to 65535")
+        if (!HostValidator.isValidUsername(username.trim())) put(Field.USERNAME, "Invalid username")
+        if (authMethod == AuthMethod.KEY && keyId == null) put(Field.KEY, "Choose a key")
     }
 
     fun toServer(): Server? {

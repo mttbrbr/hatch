@@ -57,11 +57,11 @@ fun ServerEditScreen(viewModel: ServerEditViewModel, onDone: () -> Unit, onManag
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(if (viewModel.isNew) "Nuovo server" else "Modifica server") },
+                title = { Text(if (viewModel.isNew) "New server" else "Edit server") },
                 navigationIcon = {
-                    IconButton(onClick = onDone) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Indietro") }
+                    IconButton(onClick = onDone) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
                 },
-                actions = { TextButton(onClick = viewModel::save, enabled = state.loaded) { Text("Salva") } },
+                actions = { TextButton(onClick = viewModel::save, enabled = state.loaded) { Text("Save") } },
             )
         },
     ) { padding ->
@@ -78,7 +78,7 @@ fun ServerEditScreen(viewModel: ServerEditViewModel, onDone: () -> Unit, onManag
             OutlinedTextField(
                 value = d.name,
                 onValueChange = { v -> viewModel.edit { it.copy(name = v) } },
-                label = { Text("Nome (opzionale)") },
+                label = { Text("Name (optional)") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next),
                 modifier = Modifier.fillMaxWidth(),
@@ -87,7 +87,7 @@ fun ServerEditScreen(viewModel: ServerEditViewModel, onDone: () -> Unit, onManag
                 value = d.host,
                 onValueChange = viewModel::onHostChanged,
                 label = { Text("Host") },
-                placeholder = { Text("100.x.y.z, nome.ts.net o utente@host:porta") },
+                placeholder = { Text("100.x.y.z, name.ts.net or user@host:port") },
                 singleLine = true,
                 isError = Field.HOST in errors,
                 supportingText = errors[Field.HOST]?.let { { Text(it) } },
@@ -98,7 +98,7 @@ fun ServerEditScreen(viewModel: ServerEditViewModel, onDone: () -> Unit, onManag
                 OutlinedTextField(
                     value = d.username,
                     onValueChange = { v -> viewModel.edit { it.copy(username = v) } },
-                    label = { Text("Utente") },
+                    label = { Text("Username") },
                     singleLine = true,
                     isError = Field.USERNAME in errors,
                     supportingText = errors[Field.USERNAME]?.let { { Text(it) } },
@@ -108,7 +108,7 @@ fun ServerEditScreen(viewModel: ServerEditViewModel, onDone: () -> Unit, onManag
                 OutlinedTextField(
                     value = d.port,
                     onValueChange = { v -> viewModel.edit { it.copy(port = v.filter(Char::isDigit).take(5)) } },
-                    label = { Text("Porta") },
+                    label = { Text("Port") },
                     singleLine = true,
                     isError = Field.PORT in errors,
                     supportingText = errors[Field.PORT]?.let { { Text(it) } },
@@ -117,7 +117,7 @@ fun ServerEditScreen(viewModel: ServerEditViewModel, onDone: () -> Unit, onManag
                 )
             }
 
-            Text("Autenticazione", style = MaterialTheme.typography.titleSmall)
+            Text("Authentication", style = MaterialTheme.typography.titleSmall)
             val methods = AuthMethod.entries
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 methods.forEachIndexed { i, m ->
@@ -140,10 +140,10 @@ fun ServerEditScreen(viewModel: ServerEditViewModel, onDone: () -> Unit, onManag
                         value = chosen?.let { "${it.name} (${it.type})" } ?: "",
                         onValueChange = {},
                         readOnly = true,
-                        label = { Text("Chiave") },
+                        label = { Text("Key") },
                         isError = Field.KEY in errors,
                         supportingText = errors[Field.KEY]?.let { { Text(it) } },
-                        trailingIcon = { IconButton(onClick = { open = true }) { Icon(Icons.Filled.ArrowDropDown, "Scegli") } },
+                        trailingIcon = { IconButton(onClick = { open = true }) { Icon(Icons.Filled.ArrowDropDown, "Choose") } },
                         modifier = Modifier.fillMaxWidth(),
                     )
                     // Transparent overlay so tapping anywhere on the field opens the menu.
@@ -157,13 +157,13 @@ fun ServerEditScreen(viewModel: ServerEditViewModel, onDone: () -> Unit, onManag
                         }
                     }
                 }
-                TextButton(onClick = onManageKeys) { Text(if (keys.isEmpty()) "Crea o importa una chiave" else "Gestisci chiavi") }
+                TextButton(onClick = onManageKeys) { Text(if (keys.isEmpty()) "Create or import a key" else "Manage keys") }
             }
             Text(
                 when (d.authMethod) {
-                    AuthMethod.PASSWORD -> "La password verrà chiesta alla connessione; potrai salvarla protetta dall'impronta."
-                    AuthMethod.KEY -> "La chiave si sblocca con l'impronta a ogni connessione."
-                    AuthMethod.NONE -> "Per i server con Tailscale SSH: l'identità del tailnet basta, niente password."
+                    AuthMethod.PASSWORD -> "The password is asked when connecting; you can save it protected by your fingerprint."
+                    AuthMethod.KEY -> "The key is unlocked with your fingerprint at every connection."
+                    AuthMethod.NONE -> "For servers with Tailscale SSH: your tailnet identity is enough, no password."
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

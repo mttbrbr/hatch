@@ -36,7 +36,7 @@ object BiometricGate {
                 object : BiometricPrompt.AuthenticationCallback() {
                     override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
                         val c = result.cryptoObject?.cipher
-                        if (cont.isActive) cont.resume(if (c != null) BiometricResult.Success(c) else BiometricResult.Error("Nessun cipher"))
+                        if (cont.isActive) cont.resume(if (c != null) BiometricResult.Success(c) else BiometricResult.Error("No cipher"))
                     }
 
                     override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
@@ -53,7 +53,7 @@ object BiometricGate {
                 .setTitle(title)
                 .setSubtitle(subtitle)
                 .setAllowedAuthenticators(BIOMETRIC_STRONG)
-                .setNegativeButtonText("Annulla")
+                .setNegativeButtonText("Cancel")
                 .setConfirmationRequired(true)
                 .build()
             prompt.authenticate(info, BiometricPrompt.CryptoObject(cipher))

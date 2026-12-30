@@ -56,8 +56,8 @@ fun SettingsScreen(store: ThemeStore, version: String, onBack: () -> Unit) {
         containerColor = Color.Black,
         topBar = {
             TopAppBar(
-                title = { Text("Impostazioni") },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Indietro") } },
+                title = { Text("Settings") },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Black),
             )
         },
@@ -66,12 +66,12 @@ fun SettingsScreen(store: ThemeStore, version: String, onBack: () -> Unit) {
             Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Kicker("Tema")
+            Kicker("Theme")
             ThemeId.entries.forEach { id ->
                 ThemeCard(HatchPalette.of(id), selected = id == theme) { store.setTheme(id) }
             }
 
-            Kicker("Icona", Modifier.padding(top = 12.dp))
+            Kicker("Icon", Modifier.padding(top = 12.dp))
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -82,10 +82,10 @@ fun SettingsScreen(store: ThemeStore, version: String, onBack: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Icona abbinata al tema", style = MaterialTheme.typography.titleSmall, color = Color.White)
+                    Text("Icon matches the theme", style = MaterialTheme.typography.titleSmall, color = Color.White)
                     Text(
-                        "Il simbolo >_ prende il colore del tema. Alcuni launcher tolgono l'icona dalla home " +
-                            "quando cambia: in quel caso aggiungila di nuovo dal cassetto delle app.",
+                        "The >_ symbol takes the theme color. Some launchers remove the icon from the home screen " +
+                            "when it changes: if so, add it again from the app drawer.",
                         style = MaterialTheme.typography.labelSmall,
                         color = p.textMuted,
                     )
@@ -95,7 +95,7 @@ fun SettingsScreen(store: ThemeStore, version: String, onBack: () -> Unit) {
 
             Kicker("Hatch", Modifier.padding(top = 12.dp))
             Text(
-                "Versione $version\nNessuna telemetria, nessun account, nessun servizio esterno.",
+                "Version $version\nNo telemetry, no accounts, no external services.",
                 style = MaterialTheme.typography.bodySmall,
                 color = p.textMuted,
             )
@@ -120,7 +120,7 @@ private fun ThemeCard(t: HatchPalette, selected: Boolean, onClick: () -> Unit) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(t.id.label, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, color = Color.White)
-            if (selected) Text("in uso", style = MaterialTheme.typography.labelSmall, color = t.accent)
+            if (selected) Text("in use", style = MaterialTheme.typography.labelSmall, color = t.accent)
         }
         Text(t.id.tagline, style = MaterialTheme.typography.labelMedium, color = t.textMuted)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

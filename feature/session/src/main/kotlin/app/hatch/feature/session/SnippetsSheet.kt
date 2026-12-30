@@ -57,13 +57,13 @@ fun SnippetsSheet(
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.navigationBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Snippet", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                Text("Snippets", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                 IconButton(onClick = { editing = Snippet(serverId = serverId, name = "", command = "") }) {
-                    Icon(Icons.Filled.Add, "Nuovo snippet")
+                    Icon(Icons.Filled.Add, "New snippet")
                 }
             }
             if (snippets.isEmpty()) Text(
-                "Nessuno snippet. Aggiungine uno con +.",
+                "No snippets. Add one with +.",
                 modifier = Modifier.padding(16.dp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -75,11 +75,11 @@ fun SnippetsSheet(
                             onLongClick = { editing = s },
                         ),
                         leadingContent = { Icon(Icons.Filled.PlayArrow, null) },
-                        headlineContent = { Text(s.name + if (s.serverId == null) "  · tutti i server" else "") },
+                        headlineContent = { Text(s.name + if (s.serverId == null) "  · all servers" else "") },
                         supportingContent = {
                             Text(s.command, fontFamily = FontFamily.Monospace, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         },
-                        trailingContent = { IconButton(onClick = { editing = s }) { Icon(Icons.Outlined.Edit, "Modifica") } },
+                        trailingContent = { IconButton(onClick = { editing = s }) { Icon(Icons.Outlined.Edit, "Edit") } },
                     )
                 }
             }
@@ -99,28 +99,28 @@ private fun SnippetEditor(initial: Snippet, serverId: Long, repo: SnippetReposit
 
     AlertDialog(
         onDismissRequest = onClose,
-        title = { Text(if (initial.id == 0L) "Nuovo snippet" else "Modifica snippet") },
+        title = { Text(if (initial.id == 0L) "New snippet" else "Edit snippet") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(name, { name = it.take(60) }, label = { Text("Nome") }, singleLine = true)
+                OutlinedTextField(name, { name = it.take(60) }, label = { Text("Name") }, singleLine = true)
                 OutlinedTextField(
                     value = command,
                     onValueChange = { command = it.take(4000) },
-                    label = { Text("Comando") },
+                    label = { Text("Command") },
                     textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
                     keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
                     minLines = 2,
                 )
                 Text(
-                    "Non inserire password negli snippet: sono salvati in chiaro.",
+                    "Do not put passwords in snippets: they are stored in plain text.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(run, { run = it }); Text("Esegui subito (premi Invio)")
+                    Checkbox(run, { run = it }); Text("Run immediately (press Enter)")
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(global, { global = it }); Text("Disponibile su tutti i server")
+                    Checkbox(global, { global = it }); Text("Available on all servers")
                 }
             }
         },
@@ -133,14 +133,14 @@ private fun SnippetEditor(initial: Snippet, serverId: Long, repo: SnippetReposit
                         onClose()
                     }
                 },
-            ) { Text("Salva") }
+            ) { Text("Save") }
         },
         dismissButton = {
             Row {
                 if (initial.id != 0L) TextButton(onClick = { scope.launch { repo.delete(initial.id); onClose() } }) {
-                    Text("Elimina", color = MaterialTheme.colorScheme.error)
+                    Text("Delete", color = MaterialTheme.colorScheme.error)
                 }
-                TextButton(onClick = onClose) { Text("Annulla") }
+                TextButton(onClick = onClose) { Text("Cancel") }
             }
         },
     )
